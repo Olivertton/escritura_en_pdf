@@ -49034,6 +49034,11 @@ async function RT(i) {
                 { class: "btn", onclick: () => BT(d) },
                 "Descargar CSV",
               ),
+              A(
+                "button",
+                { class: "btn primary", onclick: () => gToPractice(d) },
+                "A Practicar",
+              ),
             ),
           ));
       for (let f of d) o.append(DA(f));
@@ -50640,12 +50645,15 @@ var xC = 380,
           return;
         this.startPan(r);
       } else
+        (this.touches.size === 2
+          ? (this.tf = { t: e, ok: !0 })
+          : this.tf && (this.tf.ok = !1),
         this.touches.size === 2 &&
           (this.cancelDraw(),
           this.stopPan(),
           this.cancelLongPress(),
           this.cancelTextSel(),
-          this.startPinch());
+          this.startPinch()));
     }
     touchMove(t) {
       let e = this.touches.get(t.pointerId);
@@ -50655,7 +50663,7 @@ var xC = 380,
           (e.y = t.clientY),
           !e.moved &&
             Math.hypot(e.x - e.sx, e.y - e.sy) > 8 &&
-            ((e.moved = !0), this.cancelLongPress()),
+            ((e.moved = !0), this.cancelLongPress(), this.tf && (this.tf.ok = !1)),
           this.pz && this.touches.size >= 2)
         ) {
           let [r, n] = [...this.touches.values()],
@@ -50690,6 +50698,16 @@ var xC = 380,
         try {
           this.root.releasePointerCapture(t.pointerId);
         } catch {}
+        if (this.tf && (r.moved && (this.tf.ok = !1), this.touches.size === 0)) {
+          let n = this.tf;
+          ((this.tf = null),
+            n.ok &&
+              performance.now() - n.t < 380 &&
+              !e &&
+              setTimeout(() => {
+                this.canUndo && (this.undo(), yt("Deshecho (toque con dos dedos)", 1200));
+              }, 0));
+        }
         if (this.pz) {
           this.touches.size < 2 &&
             (this.v.endPinch(),
@@ -51858,6 +51876,10 @@ function Qy(i) {
       Z.alts[t] = AC([...(Z.alts[t] || []), ...e]);
     for (let [t, e] of Object.entries(i.day || {}))
       Z.day[t] = Math.max(Z.day[t] || 0, e);
+    for (let [t, e] of Object.entries(i.my || {})) {
+      let r = ((Z.my ||= {})[t] ||= []);
+      for (let n of e) r.some((s) => s[0] === n[0]) || r.push(n);
+    }
     if (i.g) {
       let t = gState();
       for (let [e, r] of Object.entries(i.g.best || {})) t.best[e] = Math.max(t.best[e] || 0, r);
@@ -52057,6 +52079,8 @@ async function sg(i = Z.lang) {
         };
       }),
     );
+  let my = gMyToUnit(i);
+  my && r.push(my);
   Ve = eg[i] = {
     lang: i,
     units: r,
@@ -52184,11 +52208,11 @@ function ru(i) {
       )
     : A("span", { class: "pr-de" }, i.de);
 }
-function el(i) {
+function el(i, e = 0.9) {
   try {
     let t = new SpeechSynthesisUtterance(i);
     ((t.lang = tl().speech),
-      (t.rate = 0.9),
+      (t.rate = e),
       speechSynthesis.cancel(),
       speechSynthesis.speak(t));
   } catch {}
@@ -52465,6 +52489,12 @@ function Qa() {
       "Coloca las palabras en el orden correcto",
       () => fo("Ordenar", () => dg({ n: 6 })),
     ),
+    u(
+      "edit",
+      "Escribir",
+      Z.lang === "de" ? "Ves el espa\xF1ol y escribes en alem\xE1n (con der/die/das)" : "Ves el espa\xF1ol y escribes en italiano",
+      () => fo("Escribir", () => gEscribir({ n: 10 })),
+    ),
     u("mix", "Sesi\xF3n mixta", "Un poco de todo, unos 5 minutos", () =>
       fo("Sesi\xF3n mixta", () => ob()),
     ),
@@ -52494,6 +52524,29 @@ function Qa() {
           gState().best["aux-de"] ? `R\xE9cord ${Z.g.best["aux-de"]}` : null,
         )
       : null,
+    rl()
+      ? u(
+          "sound",
+          "O\xEDdo fino: completa",
+          "Escucha la frase y escribe la palabra que falta",
+          () => fo("O\xEDdo fino", () => gOido({ mode: "hueco", n: 8 })),
+        )
+      : null,
+    rl()
+      ? u(
+          "sound",
+          "O\xEDdo fino: dictado",
+          "Escucha y escribe la frase entera. Tiene bot\xF3n lento",
+          () => fo("Dictado", () => gOido({ mode: "dictado", n: 6 })),
+        )
+      : null,
+    u(
+      "star",
+      "Jefe de la semana",
+      "12 rondas con lo que fallaste en los \xFAltimos 7 d\xEDas. 3 vidas",
+      () => fo("Jefe de la semana", () => gJefe()),
+      gState().boss?.won?.includes(gWeek()) ? "Ganado esta semana" : "Disponible",
+    ),
     A("div", { class: "sect" }, "Tus palabras"),
     u(
       "list",
@@ -52909,6 +52962,317 @@ function gLluvia(i = { mode: "art" }, t = er, e = null) {
     });
   }
   (T(), k(tk, 1e3));
+}
+
+var gPunct = /[.,!?¿¡;:"„“”«»()]/g,
+  gN1 = (i) => String(i || "").replace(gPunct, " ").replace(/\s+/g, " ").trim(),
+  gCmp = (i, t) => {
+    let e = gN1(i);
+    for (let r of t) {
+      let n = gN1(r);
+      if (e === n) return "ok";
+    }
+    for (let r of t) if (Yr(gN1(r)) === Yr(e)) return "casi";
+    return "bad";
+  };
+function gInput(i) {
+  return A("input", {
+    class: "pr-type",
+    type: "text",
+    lang: Z.lang,
+    autocomplete: "off",
+    autocapitalize: "off",
+    autocorrect: "off",
+    spellcheck: "false",
+    placeholder: i || "Escribe aqu\xED…",
+  });
+}
+function gVerdict(i, t) {
+  return A(
+    "div",
+    { class: "pr-verdict " + i },
+    A("b", null, i === "ok" ? "\xA1Bien!" : i === "casi" ? "Casi: revisa tildes, \xDF o may\xFAsculas" : "No es eso"),
+    t || null,
+  );
+}
+function gEscribir(i = { n: 10 }, t = er, e = null) {
+  let r = i.list ? i.list.slice() : tb(i.n || 10);
+  if (!r.length) return yt("No hay palabras en las unidades elegidas");
+  let n = { total: r.length, good: 0, bad: 0 },
+    s = 0,
+    o = r.length;
+  function a() {
+    if (!r.length)
+      return e ? e(n) : sl(t, { title: "Escritura terminada", lines: [`${n.good} bien \xB7 ${n.bad} a repasar pronto`], again: () => gEscribir(i, t, e) });
+    let l = r[0],
+      c = gInput(l.art ? (Z.lang === "de" ? "con art\xEDculo: der/die/das …" : "con art\xEDculo: il/la …") : ""),
+      h = A("div", { class: "pr-fb" }),
+      u = A("button", { class: "btn primary" }, "Comprobar"),
+      d = !1,
+      f = () => {
+        if (d) return g();
+        let v = c.value.trim();
+        if (!v) return c.focus();
+        d = !0;
+        let y = l.de.split(/\s+\/\s+|;\s*/).filter(Boolean),
+          b = gCmp(v, y);
+        if (b === "bad" && l.art) {
+          let x = v.split(/\s+/),
+            S = l.de.slice(l.art.length + (l.sep ?? " ").length);
+          if (x.length > 1 && Yr(x.slice(1).join(" ")) === Yr(S))
+            h.append(A("div", { class: "pr-note" }, `El sustantivo est\xE1 bien; el art\xEDculo es \xAB${l.art}\xBB.`));
+          else if (x.length === 1 && Yr(x[0]) === Yr(S))
+            h.append(A("div", { class: "pr-note" }, `Falta el art\xEDculo: \xAB${l.art}\xBB.`));
+        }
+        let w = b !== "bad";
+        (rg(l.id, w ? 2 : 0), w ? n.good++ : (n.bad++, i.list || r.push(l)), r.shift(), s++);
+        (h.prepend(gVerdict(b, A("div", { class: "pr-sol" }, ru(l), l.x ? A("small", null, " \xB7 " + l.x) : null))),
+          (c.disabled = !0),
+          (u.textContent = "Siguiente"),
+          rl() && el(l.de));
+      },
+      g = () => a(),
+      p = A("form", { class: "pr-write", onsubmit: (v) => (v.preventDefault(), f()) }, c);
+    (u.onclick = f),
+      t.replaceChildren(
+        A(
+          "div",
+          { class: "pr-game" },
+          au(Math.min(s, o), o),
+          A(
+            "div",
+            { class: "pr-card static" },
+            A("div", { class: "tp" }, Ve.byId.get(l.u)?.topics?.[l.t] || ""),
+            A("div", { class: "fr" }, A("span", { class: "pr-es" }, l.es)),
+          ),
+          p,
+          h,
+          A("div", { class: "pr-act" }, u),
+        ),
+      ),
+      setTimeout(() => c.focus(), 60);
+  }
+  a();
+}
+function gOido(i = { mode: "hueco", n: 8 }, t = er, e = null) {
+  if (!rl()) return yt("Este dispositivo no tiene voz para leer en voz alta");
+  let r = og(i.n || 8, (d) => d.tokens.length <= 12 && (i.mode === "dictado" || d.nb > 0));
+  if (!r.length) return yt("No hay frases en las unidades elegidas");
+  let n = { total: r.length, good: 0, bad: 0 },
+    s = 0,
+    o = 0,
+    a = [];
+  function l() {
+    if (s >= r.length)
+      return e
+        ? e(n)
+        : sl(t, {
+            title: "O\xEDdo fino",
+            lines: [`${n.good} de ${n.total} bien \xB7 ${o} puntos`],
+            extra: a.length ? A("div", { class: "pr-chips" }, ...a.map((y) => A("button", { class: "pr-chip", onclick: () => el(y.de) }, "▶ " + y.de))) : null,
+            again: () => gOido(i, t, e),
+          });
+    let c = r[s],
+      h = !1,
+      u = null,
+      d = gInput(i.mode === "dictado" ? "Escribe la frase completa" : "palabra que falta"),
+      f;
+    if (i.mode === "dictado") f = A("div", { class: "pr-forge small" }, d);
+    else {
+      let y = c.parts.filter((w) => typeof w != "string" && w.a.length > 1);
+      u = gPick(y.length ? y : c.parts.filter((w) => typeof w != "string"));
+      let b = c.parts.map((w) => (w === u ? d : typeof w == "string" ? w : w.a));
+      ((d.classList.add("inline"), d.setAttribute("size", Math.max(4, u.a.length + 1))), (f = A("div", { class: "pr-forge small" }, ...b)));
+    }
+    let p = A("div", { class: "pr-es hidden" }, c.es),
+      g = A("div", { class: "pr-fb" }),
+      m = A("button", { class: "btn primary" }, "Comprobar"),
+      v = () => {
+        if (h) return (s++, l());
+        let y = d.value.trim();
+        if (!y) return d.focus();
+        h = !0;
+        let b = i.mode === "dictado" ? gCmp(y, [c.de, ...c.alts.map((x) => x), ...(Z.alts[c.id] || [])]) : gCmp(y, [u.a]),
+          w = b !== "bad";
+        (ig(c.id, w), lg(), w ? (n.good++, (o += p.classList.contains("hidden") ? 10 : 5)) : (n.bad++, a.push(c)));
+        let x = A("div", { class: "pr-sol" });
+        if (i.mode === "dictado") {
+          let S = new Set(gN1(y).split(" ").map(Yr));
+          for (let k of c.de.split(/\s+/)) x.append(S.has(Yr(gN1(k))) ? k : A("mark", null, k), " ");
+        } else x.append(c.de);
+        (g.replaceChildren(gVerdict(b, x)), (d.disabled = !0), (m.textContent = "Siguiente"), p.classList.remove("hidden"));
+      };
+    ((m.onclick = v),
+      t.replaceChildren(
+        A(
+          "div",
+          { class: "pr-game" },
+          au(s, r.length),
+          A(
+            "div",
+            { class: "pr-ear" },
+            A("button", { class: "btn", onclick: () => el(c.de) }, "▶ Escuchar"),
+            A("button", { class: "btn", onclick: () => el(c.de, 0.6) }, "🐢 Lento"),
+            A("button", { class: "btn", onclick: (y) => (p.classList.remove("hidden"), y.currentTarget.remove()) }, "Pista"),
+          ),
+          A("form", { onsubmit: (y) => (y.preventDefault(), v()) }, f),
+          p,
+          g,
+          A("div", { class: "pr-act" }, m),
+        ),
+      ),
+      setTimeout(() => (el(c.de), d.focus()), 250));
+  }
+  l();
+}
+function gWeek(i = new Date()) {
+  let t = new Date(Date.UTC(i.getFullYear(), i.getMonth(), i.getDate())),
+    e = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - e);
+  let r = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return `${t.getUTCFullYear()}-W${String(Math.ceil(((t - r) / 864e5 + 1) / 7)).padStart(2, "0")}`;
+}
+function gArt1(i, t, e) {
+  let r = Z.lang === "de" ? ["der", "die", "das"] : ["der", "die"],
+    n = !1;
+  t.replaceChildren(
+    A("div", { class: "pr-forge" }, i.de.slice(i.art.length + (i.sep ?? " ").length), A("div", { class: "pr-es" }, i.es.split(";")[0])),
+    A(
+      "div",
+      { class: "pr-pad n" + r.length },
+      r.map((s) =>
+        A(
+          "button",
+          {
+            class: "art-btn " + s,
+            onpointerdown: (o) => {
+              if ((o.preventDefault(), n)) return;
+              n = !0;
+              let a = s === i.cls;
+              (a ? EC(i.id, !0) : rg(i.id, 0), t.append(gVerdict(a ? "ok" : "bad", A("div", { class: "pr-sol" }, ru(i)))), setTimeout(() => e({ total: 1, good: a ? 1 : 0, bad: a ? 0 : 1 }), a ? 600 : 1500));
+            },
+          },
+          Z.lang === "de" ? s : s === "der" ? "masc." : "fem.",
+        ),
+      ),
+    ),
+  );
+}
+function gJefe(i = er) {
+  let t = Date.now() - 7 * $a,
+    e = [...(Ve.words?.values() || [])],
+    r = e.filter((p) => {
+      let g = Z.w[p.id];
+      return g && g.t > t && (g.l <= 1 || g.k > 0);
+    }),
+    n = di(r);
+  n.length < 8 && n.push(...tb(8 - n.length).filter((p) => !n.includes(p)));
+  let s = [];
+  for (let p = 0; p < 12; p++) {
+    let g = p % 4;
+    if (g === 0 || g === 2) {
+      let m = n[p % Math.max(1, n.length)];
+      if (!m) continue;
+      s.push(g === 2 && m.art && m.cls ? (v, y) => gArt1(m, v, y) : (v, y) => gEscribir({ list: [m] }, v, y));
+    } else
+      g === 1
+        ? s.push((m, v) => ou({ n: 1 }, m, v))
+        : s.push(Z.lang === "de" && gNouns().length >= 12 ? (m, v) => gEndungen({ n: 1 }, m, v) : (m, v) => dg({ n: 1 }, m, v));
+  }
+  let o = 3,
+    a = 0,
+    l = s.length,
+    c = A("div", { class: "pr-boss" }),
+    h = A("div"),
+    u = () =>
+      c.replaceChildren(
+        A("span", { class: "pr-lives" }, "♥".repeat(o) + "♡".repeat(3 - o)),
+        A("div", { class: "pr-bossbar" }, A("i", { style: { width: ((l - a) / l) * 100 + "%" } })),
+        A("span", null, `${l - a} / ${l}`),
+      );
+  i.replaceChildren(A("div", { class: "pr-game" }, c, h));
+  let d = 0;
+  function f() {
+    if ((u(), o <= 0 || d >= s.length)) {
+      let p = o > 0 && a >= l,
+        g = gState(),
+        m = (g.boss ||= { won: [] }),
+        v = gWeek();
+      return (
+        p && !m.won.includes(v) && m.won.push(v),
+        (m.last = v),
+        Sr(),
+        sl(i, {
+          title: p ? "\xA1Jefe derrotado!" : "El jefe resiste",
+          lines: [p ? `Semana ${v.split("-W")[1]} ganada \xB7 llevas ${m.won.length}` : `Le quitaste ${a} de ${l}. Repasa lo fallado y vuelve a intentarlo.`],
+          again: () => gJefe(i),
+        })
+      );
+    }
+    let p = s[d++],
+      g = A("div");
+    (h.replaceChildren(g),
+      p(g, (m) => {
+        (m && m.good > m.bad ? a++ : o--, f());
+      }));
+  }
+  f();
+}
+function gMyToUnit(i) {
+  let t = (Z.my || {})[i];
+  if (!t || !t.length) return null;
+  let e = tu[i];
+  return {
+    id: "mis-pdfs",
+    name: "Mis PDFs",
+    desc: "Vocabulario que has marcado en tus PDFs",
+    file: "",
+    topics: ["De tus PDFs"],
+    stopics: [],
+    words: t.map(([r, n, s, o]) => ({ id: r, de: n, es: s, x: o || "", t: 0, u: "mis-pdfs", ...(e.artRe.test(n) ? e.artOf(n, o || "") : { art: null }) })),
+    sents: [],
+  };
+}
+async function gToPractice(i) {
+  let t = A(
+      "select",
+      { class: "input" },
+      Object.entries(tu).map(([o, a]) => A("option", { value: o, selected: Z.lang === o }, a.name)),
+    ),
+    e = i.map((o) => {
+      let a = A("input", { class: "input", value: (o.text || "").trim().replace(/\s+/g, " ").slice(0, 80) }),
+        l = A("input", { class: "input", value: (o.note || "").trim(), placeholder: "traducci\xF3n" });
+      return { de: a, es: l, row: A("div", { class: "pr-myrow" }, a, l) };
+    }),
+    r = await br({
+      title: "A\xF1adir a Practicar",
+      body: A(
+        "div",
+        null,
+        A("p", null, "Se guardan en la unidad \xABMis PDFs\xBB. Escribe los sustantivos con su art\xEDculo (der Tisch) para que salgan en Lluvia y Terminaciones. Las que no tengan traducci\xF3n no se a\xF1aden."),
+        t,
+        A("div", { class: "pr-mylist" }, e.map((o) => o.row)),
+      ),
+      buttons: [
+        { label: "Cancelar", value: !1 },
+        { label: "A\xF1adir", value: !0, primary: !0 },
+      ],
+    });
+  if (!r) return;
+  let n = t.value,
+    s = ((Z.my ||= {})[n] ||= []);
+  let o = 0;
+  for (let a of e) {
+    let l = a.de.value.trim(),
+      c = a.es.value.trim();
+    if (!l || !c) continue;
+    let h = "my:" + Yr(l).replace(/\s+/g, "-"),
+      u = s.findIndex((d) => d[0] === h);
+    (u >= 0 ? (s[u] = [h, l, c, ""]) : (s.push([h, l, c, ""]), o++));
+  }
+  (delete eg[n], Z.sels[n] && Z.sels[n].length && !Z.sels[n].includes("mis-pdfs") && Z.sels[n].push("mis-pdfs"), Sr());
+  Z.lang === n && (await sg(n).catch(() => {}));
+  yt(o ? `${o} palabra${o === 1 ? "" : "s"} a\xF1adida${o === 1 ? "" : "s"} a Practicar \xB7 Mis PDFs` : "Actualizado");
 }
 
 function sl(i, { title: t, lines: e, again: r, extra: n }) {
