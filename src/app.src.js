@@ -73,7 +73,7 @@ function A(i, t, ...e) {
         (n === "class"
           ? (r.className = s)
           : n === "style" && typeof s == "object"
-            ? Object.assign(r.style, s)
+            ? Object.entries(s).forEach(([o, a]) => (o.startsWith("--") ? r.style.setProperty(o, a) : (r.style[o] = a)))
             : n === "html"
               ? (r.innerHTML = s)
               : n === "dataset"
@@ -53416,7 +53416,7 @@ function cuItem(e, l, host, done) {
         A(
           "div",
           { class: "pr-verdict " + (ok ? "ok" : "bad") },
-          A("b", null, ok ? "¡Bien!" : res?.tag ? "Todavía no · " + res.tag : "Todavía no"),
+          A("b", null, ok ? "¡Bien!" : res?.tag ? "Todavía no: " + res.tag.toLowerCase() : "Todavía no"),
           ok ? A("div", { class: "cu-line okk" }, full) : e.k === "w" ? cuShow(res) : A("div", { class: "cu-line okk" }, full),
           res?.note ? A("p", null, res.note) : null,
           !ok && res?.tip ? A("p", null, A("b", null, res.tip)) : null,
@@ -53613,7 +53613,14 @@ function cuTable(l) {
   return A(
     "div",
     { class: "cu-tw" },
-    A("table", { class: "cu-tab" }, ...l.table.map((r, i) => A("tr", null, ...r.map((x, j) => A(i && j ? "td" : "th", null, x))))),
+    A("table", { class: "cu-tab" }, ...l.table.map((r, i) => A("tr", null, ...r.map((x, j) => {
+      let m = /^(.*?)(-[a-zäöü]{1,3})$/.exec(x);
+      return A(
+        i && j ? "td" : "th",
+        { class: /^(der|die|das)( |$)/.test(x) && (!i || !j) ? "art " + x.slice(0, 3) : null },
+        i && j && m ? [m[1], A("span", { class: "end" + (m[2] === "-en" ? "" : " hot") }, m[2])] : x,
+      );
+    })))),
   );
 }
 function cuRule(l) {
@@ -53752,17 +53759,18 @@ function cuCourse() {
   er.replaceChildren(
     A("p", { class: "cu-p" }, "Cada lección dura unos 10 minutos. Si ya te sabes un tema, demuéstralo con la prueba y te la salto."),
     A("div", { class: "pr-act st" }, A("button", { class: "btn", onclick: () => fo("Diagnóstico", cuDiag) }, c.diag ? "Repetir diagnóstico" : "Diagnóstico: 12 frases")),
-    ...cuLes().map((l, i) => {
+    A("div", { class: "cu-map" }, ...cuLes().map((l, i) => {
       let st = cuStat(l),
+        here = cuNext() === l,
         again = c.l[l.id]?.v;
       return A(
         "details",
-        { class: "cu-les" },
-        A("summary", null, A("span", { class: "n " + st }, st === "master" ? "✓" : i + 1), A("span", { class: "tx" }, A("b", null, l.name), A("small", null, l.goal)), A("span", { class: "s " + st }, nm[st])),
+        { class: "cu-les stop " + st + (here ? " here" : "") },
+        A("summary", null, A("span", { class: "n " + st }, st === "master" ? "✓" : i + 1), A("span", { class: "tx" }, A("b", null, l.name), A("small", null, l.goal)), A("span", { class: "s " + st }, here ? "Siguiente" : nm[st])),
         A("div", { class: "pr-act st" }, A("button", { class: "btn", onclick: () => cuTest(l) }, "Ya me lo sé"), A("button", { class: "btn primary", onclick: () => cuLesson(l) }, again ? "Repetir lección" : "Empezar")),
         again ? cuRule(l) : null,
       );
-    }),
+    })),
   );
 }
 // Conversaciones
@@ -54004,7 +54012,7 @@ function cuClass() {
     },
     er1 = cuErrs().slice(0, 3);
   er.replaceChildren(
-    A("h2", { class: "cu-h" }, fin ? "Clase terminada" : t.i ? "Seguimos" : "Tu clase de hoy"),
+    fin ? cuExit() : A("div", { class: "cu-sign" }, A("h2", null, t.i ? "Seguimos" : "Clase de hoy"), A("p", null, `${t.p.length - t.i} ${t.p.length - t.i === 1 ? "parada" : "paradas"}, unos ${t.p.slice(t.i).reduce((n, p) => n + parseInt(cuPart(p)[2]), 0)} minutos`)),
     A(
       "div",
       { class: "cu-plan" },
@@ -54020,8 +54028,12 @@ function cuClass() {
           er1.length ? A("div", { class: "cu-rule" }, A("b", null, "Llévate esto de hoy"), ...er1.map((x) => A("div", { class: "cu-err" }, A("b", null, cuFull(x.e)), A("small", null, x.e.y)))) : null,
           A("div", { class: "pr-act" }, er1.length ? A("button", { class: "btn", onclick: cuErrors }, "Repasar mis errores") : "", A("button", { class: "btn primary", onclick: () => history.back() }, "Hasta mañana")),
         )
-      : A("div", { class: "pr-act" }, A("button", { class: "btn primary big", onclick: start }, t.i ? "Continuar" : "Empezar")),
+      : A("div", { class: "pr-act go" }, A("button", { class: "btn primary big", onclick: start }, t.i ? "Continuar" : "Empezar")),
   );
+}
+// Cartel de salida de población: lo de hoy, tachado; lo siguiente, arriba
+function cuExit() {
+  return A("div", { class: "cu-sign exit", role: "img", "aria-label": "Clase de hoy terminada. Siguiente: mañana" }, A("div", { class: "nx" }, "Mañana"), A("div", { class: "now" }, "Clase de hoy"));
 }
 function cuHome(u) {
   if (Z.lang !== "de" || !cuLes().length) return [];
@@ -54032,14 +54044,23 @@ function cuHome(u) {
     nE = cuErrs().length,
     first = !c.diag && !done;
   return [
-    A(
-      "div",
-      { class: "cu-hero" },
-      A("h2", null, first ? "Vamos a ver qué sabes" : fin ? "Clase de hoy, hecha" : t.i ? "Tienes la clase a medias" : "Tu clase de hoy"),
-      A("p", null, first ? "Escribe 12 frases, una por tema. Con eso decido por dónde empezar." : fin ? "Vuelve mañana: ahí es cuando se fija lo de hoy." : t.p.slice(t.i).map((p) => cuPart(p)[0]).join(" · ")),
-      A("div", { class: "pr-act st" }, first ? A("button", { class: "btn", onclick: () => fo("Clase de hoy", cuClass) }, "Saltar a la clase") : null, first ? A("button", { class: "btn primary", onclick: () => fo("Diagnóstico", cuDiag) }, "Empezar") : A("button", { class: "btn primary", onclick: () => fo("Clase de hoy", cuClass) }, fin ? "Ver resumen" : t.i ? "Continuar" : "Empezar")),
-    ),
-    u("list", "Curso de gramática", "12 lecciones que explican antes de preguntar", () => fo("Curso", cuCourse), `${done} / ${cuLes().length}`),
+    fin && !first
+      ? A("button", { class: "cu-plain", "aria-label": "Ver resumen de la clase de hoy", onclick: () => fo("Clase de hoy", cuClass) }, cuExit())
+      : A(
+          "div",
+          { class: "cu-sign" },
+          A("h2", null, first ? "Vamos a ver qué sabes" : t.i ? "Clase a medias" : "Clase de hoy"),
+          first
+            ? A("p", null, "Escribe 12 frases, una por tema. Con eso decido por dónde empezar.")
+            : A("div", { class: "cu-route" }, ...t.p.map((p, i) => A("div", { class: i < t.i ? "done" : i === t.i ? "on" : "" }, cuPart(p)[0]))),
+          A(
+            "div",
+            { class: "pr-act st" },
+            A("button", { class: "btn primary", onclick: () => (first ? fo("Diagnóstico", cuDiag) : fo("Clase de hoy", cuClass)) }, t.i ? "Continuar" : "Empezar"),
+            first ? A("button", { class: "btn", onclick: () => fo("Clase de hoy", cuClass) }, "Saltar a la clase") : null,
+          ),
+        ),
+    u("list", "Curso de gramática", "12 lecciones que explican antes de preguntar", () => fo("Curso", cuCourse), `${done} de ${cuLes().length}`),
     u("talk", "Conversaciones", "Contesta con tus palabras en situaciones reales", () => fo("Conversaciones", cuMissions)),
     u("flag", "Mis errores", "Las frases que fallaste y por qué", () => fo("Mis errores", cuErrors), nE ? String(nE) : null),
   ];
