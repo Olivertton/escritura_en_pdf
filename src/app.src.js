@@ -342,6 +342,7 @@ var qA,
       sound:
         '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
       flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+      talk: '<path d="M4 5h16v11H11l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/>',
       forge: '<path d="M4 10h12a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M8 14l-1 5h10l-1-5M16 10l4-2M10 6V3M14 7l2-3"/>',
       rain: '<rect x="4" y="3" width="7" height="6" rx="1.5"/><rect x="13" y="8" width="7" height="6" rx="1.5"/><path d="M7.5 12v3M16.5 17v3M4 21h16"/>',
       fitwidth: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 12h10M7 12l2.5-2.5M7 12l2.5 2.5M17 12l-2.5-2.5M17 12l-2.5 2.5"/>',camera:'<path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/>',
@@ -51880,6 +51881,7 @@ function Qy(i) {
       let r = ((Z.my ||= {})[t] ||= []);
       for (let n of e) r.some((s) => s[0] === n[0]) || r.push(n);
     }
+    i.c && cuMerge(i.c);
     if (i.g) {
       let t = gState();
       for (let [e, r] of Object.entries(i.g.best || {})) t.best[e] = Math.max(t.best[e] || 0, r);
@@ -51968,6 +51970,7 @@ var ng = (i) =>
       short: "DE",
       speech: "de-DE",
       index: "banco-indice.json",
+      curso: "curso-de.json",
       artRe: /^(der|die|das) /,
       artOf: (i) => {
         let t = i.split(" ")[0];
@@ -52088,6 +52091,9 @@ async function sg(i = Z.lang) {
     words: new Map(),
     sents: new Map(),
     pool: {},
+    curso: tu[i].curso
+      ? await fetch(Xy(tu[i].curso)).then((n) => (n.ok ? n.json() : null)).catch(() => null)
+      : null,
   };
   for (let n of r) {
     for (let s of n.words) Ve.words.set(s.id, s);
@@ -52461,10 +52467,13 @@ function Qa() {
   er.append(
     A("div", { class: "sect" }, "Idioma"),
     f,
+    ...cuHome(u),
+    gGoalBox(),
+    A("details", { class: "cu-more", open: Z.lang !== "de" || !cuLes().length || !!Z.more, ontoggle: (p) => { ((Z.more = p.currentTarget.open), Sr()); } },
+    A("summary", null, "Pr\xE1ctica suelta y juegos"),
     A("div", { class: "sect" }, "Unidades"),
     o,
     l || "",
-    gGoalBox(),
     h,
     A("div", { class: "sect" }, "Practicar"),
     u(
@@ -52574,7 +52583,7 @@ function Qa() {
       "div",
       { class: "pr-note" },
       "El progreso se guarda en este dispositivo y va incluido en la copia de seguridad (Ajustes).",
-    ),
+    )),
   );
 }
 var gM = (n, a, b, c) => (n >= c ? 4 : n >= b ? 3 : n >= a ? 2 : 1),
@@ -53273,6 +53282,773 @@ async function gToPractice(i) {
   (delete eg[n], Z.sels[n] && Z.sels[n].length && !Z.sels[n].includes("mis-pdfs") && Z.sels[n].push("mis-pdfs"), Sr());
   Z.lang === n && (await sg(n).catch(() => {}));
   yt(o ? `${o} palabra${o === 1 ? "" : "s"} a\xF1adida${o === 1 ? "" : "s"} a Practicar \xB7 Mis PDFs` : "Actualizado");
+}
+
+// ===== Curso: clase guiada, lecciones, conversaciones y errores =====
+function cuS() {
+  let c = (Z.c ||= {});
+  return ((c.l ||= {}), (c.x ||= {}), (c.e ||= []), (c.m ||= {}), (c.txt ||= []), c);
+}
+var cuLes = () => Ve?.curso?.lessons || [],
+  cuMis = () => Ve?.curso?.missions || [],
+  cuEx = (l) => [...l.ex, ...l.rev],
+  cuMd = (t) => A("span", null, ...t.split(/(\*\*[^*]+\*\*)/).map((x) => (x.startsWith("**") ? A("b", null, x.slice(2, -2)) : x))),
+  cuTok = (t) => gN1(t).split(" ").filter(Boolean),
+  cuAE = (t) => t.replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");
+function cuDiff(a, b) {
+  let A1 = a.map((x) => x.toLowerCase()),
+    B1 = b.map((x) => x.toLowerCase()),
+    n = A1.length,
+    m = B1.length,
+    d = Array.from({ length: n + 1 }, () => Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) d[i][j] = A1[i] === B1[j] ? 1 + d[i + 1][j + 1] : Math.max(d[i + 1][j], d[i][j + 1]);
+  let ra = [],
+    rb = [],
+    i = 0,
+    j = 0;
+  while (i < n || j < m)
+    if (i < n && j < m && A1[i] === B1[j]) (ra.push([a[i++], 1]), rb.push([b[j++], 1]));
+    else if (j >= m || (i < n && d[i + 1][j] >= d[i][j + 1])) ra.push([a[i++], 0]);
+    else rb.push([b[j++], 0]);
+  return { a: ra, b: rb, same: d[0][0] };
+}
+// Compara lo escrito con las respuestas válidas y dice qué tipo de fallo es
+function cuCheck(txt, answers, um) {
+  let u = gN1(txt),
+    best = null;
+  for (let a of answers) {
+    let g = gN1(a);
+    if (u === g) return { v: "ok", ans: a };
+    if (u.toLowerCase() === g.toLowerCase()) return { v: "ok", ans: a, note: "Solo una cosa: revisa las mayúsculas. Los sustantivos la llevan siempre." };
+    if (u.toLowerCase() === cuAE(g.toLowerCase())) return { v: "ok", ans: a };
+    let d = cuDiff(cuTok(txt), cuTok(a));
+    (!best || d.same / Math.max(d.a.length, d.b.length) > best.r) && (best = { a, d, r: d.same / Math.max(d.a.length, d.b.length) });
+  }
+  let { a, d } = best,
+    g = gN1(a);
+  if (Yr(u) === Yr(g)) {
+    if (um) return { v: "bad", ans: a, d, tag: "Puntitos", tip: "Las letras son las correctas, pero aquí los puntitos cambian el significado." };
+    return { v: "ok", ans: a, note: "Bien. Fíjate en los puntitos o en la ß: así se escribe del todo correcto." };
+  }
+  let wa = cuTok(txt).map((x) => x.toLowerCase()),
+    wb = cuTok(a).map((x) => x.toLowerCase());
+  if (wa.slice().sort().join(" ") === wb.slice().sort().join(" ")) return { v: "bad", ans: a, d, tag: "Orden", tip: "Tienes todas las palabras. Lo que falla es el orden: mira dónde cae el verbo." };
+  let xa = d.a.filter((x) => !x[1]).map((x) => x[0]),
+    xb = d.b.filter((x) => !x[1]).map((x) => x[0]),
+    stem = (p, q) => {
+      let i = 0;
+      for (; i < p.length && i < q.length && Yr(p[i]) === Yr(q[i]); ) i++;
+      return i;
+    };
+  if (xa.length === 1 && xb.length === 1) {
+    let [p, q] = [xa[0], xb[0]],
+      k = stem(p, q);
+    if (Math.abs(p.length - q.length) <= 1 && p.length > 4 && k > 0 && k < Math.min(p.length, q.length) - 2) return { v: "bad", ans: a, d, tag: "Ortografía", tip: `Casi: «${p}» se escribe «${q}».` };
+    if (k >= 2 && k >= q.length - 3 && k >= p.length - 3) return { v: "bad", ans: a, d, tag: "Terminación", tip: `La palabra es la buena, pero falla el final: «${p}» → «${q}».` };
+    return { v: "bad", ans: a, d, tag: "Una palabra", tip: `Solo falla una palabra: «${p}» → «${q}».` };
+  }
+  if (!xa.length && xb.length) return { v: "bad", ans: a, d, tag: "Falta algo", tip: `Te falta: ${xb.map((x) => "«" + x + "»").join(", ")}.` };
+  if (!xb.length && xa.length) return { v: "bad", ans: a, d, tag: "Sobra algo", tip: `Te sobra: ${xa.map((x) => "«" + x + "»").join(", ")}.` };
+  return { v: "bad", ans: a, d, tag: "Frase", tip: "" };
+}
+function cuShow(res) {
+  let li = (p, c) => A("div", { class: "cu-line " + c }, ...p.flatMap(([w, ok]) => [ok ? w : A("mark", null, w), " "]));
+  return res.d ? A("div", { class: "cu-diff" }, A("small", null, "Tú"), li(res.d.a, "me"), A("small", null, "Correcto"), li(res.d.b, "okk")) : A("div", { class: "cu-line okk" }, res.ans);
+}
+function cuKeys(inp) {
+  return A(
+    "div",
+    { class: "cu-keys" },
+    ...["ä", "ö", "ü", "ß"].map((k) =>
+      A(
+        "button",
+        {
+          type: "button",
+          "aria-label": "Escribir " + k,
+          onpointerdown: (e) => {
+            e.preventDefault();
+            let s = inp.selectionStart ?? inp.value.length,
+              n = inp.selectionEnd ?? s;
+            (inp.setRangeText(k, s, n, "end"), inp.focus());
+          },
+        },
+        k,
+      ),
+    ),
+  );
+}
+var cuSpk = (t) => (rl() ? A("button", { class: "ibtn", type: "button", "aria-label": "Escuchar", html: It("sound", 20), onclick: (e) => (e.stopPropagation(), el(t)) }) : null);
+function cuFull(e, i = 0) {
+  return e.k === "c" ? e.s.replace("___", e.o[0]) : e.k === "f" ? e.s.replace(/\[[^\]]+\]/, e.a) : e.a[i];
+}
+// Un ejercicio. done(bien a la primera)
+function cuItem(e, l, host, done) {
+  let fb = A("div", { class: "cu-fb", "aria-live": "polite" }),
+    act = A("div", { class: "pr-act" }),
+    fin = !1,
+    end = (ok, got, res) => {
+      if (fin) return;
+      fin = !0;
+      let full = res?.ans || cuFull(e);
+      full += e.k === "b" ? (/^¿/.test(e.es) ? "?" : ".") : "";
+      let row = A("div", null),
+        set = (good) => {
+          let nx = A("button", { class: "btn primary", onclick: () => done(good) }, "Continuar");
+          (act.replaceChildren(
+            !good && (e.k === "w" || e.k === "b")
+              ? A(
+                  "button",
+                  {
+                    class: "btn",
+                    onclick: () => {
+                      let s = (Z.alts[e.id] ||= []);
+                      (s.includes(got) || s.push(got), Sr(), done(!0));
+                    },
+                  },
+                  "La mía también vale",
+                )
+              : "",
+            nx,
+          ),
+            nx.focus({ preventScroll: !0 }));
+        };
+      (fb.replaceChildren(
+        A(
+          "div",
+          { class: "pr-verdict " + (ok ? "ok" : "bad") },
+          A("b", null, ok ? "¡Bien!" : res?.tag ? "Todavía no · " + res.tag : "Todavía no"),
+          ok ? A("div", { class: "cu-line okk" }, full) : e.k === "w" ? cuShow(res) : A("div", { class: "cu-line okk" }, full),
+          res?.note ? A("p", null, res.note) : null,
+          !ok && res?.tip ? A("p", null, A("b", null, res.tip)) : null,
+          A("p", null, e.y),
+          row,
+        ),
+      ),
+        rl() && el(full),
+        set(ok),
+        setTimeout(() => fb.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60));
+    },
+    body;
+  if (e.k === "c") {
+    let sl1 = A("span", { class: "slot" }, "   "),
+      [p, q] = e.s.split("___"),
+      bs = di(e.o).map((o) =>
+        A(
+          "button",
+          {
+            class: "cu-opt",
+            onclick: (ev) => {
+              if (fin) return;
+              let ok = o === e.o[0];
+              (bs.forEach((b) => (b.disabled = !0)), ev.currentTarget.classList.add(ok ? "ok" : "bad"), (sl1.textContent = o), end(ok, o, ok ? null : { tip: e.n[o] || "" }));
+            },
+          },
+          o,
+        ),
+      );
+    body = [A("div", { class: "cu-ask" }, "Elige lo que falta"), A("div", { class: "cu-sent" }, p, sl1, q), A("div", { class: "cu-opts" }, bs)];
+  } else if (e.k === "f") {
+    let m = /^(.*)\[([^\]]+)\](.*)$/.exec(e.s),
+      toks = [...m[1].trim().split(/\s+/).filter(Boolean).map((t) => [t, 0]), [m[2] + (/^\S/.test(m[3]) ? m[3].match(/^\S+/)[0] : ""), 1], ...m[3].replace(/^\S+/, "").trim().split(/\s+/).filter(Boolean).map((t) => [t, 0])],
+      miss = 0,
+      s = A("div", { class: "cu-sent tap" }),
+      ask = A("div", { class: "cu-ask" }, "Hay un error. Toca la palabra que está mal"),
+      ext = A("div", null),
+      found = () => {
+        ask.textContent = miss < 2 ? "¡Esa es! ¿Cómo sería lo correcto?" : "Era esta. ¿Cómo sería lo correcto?";
+        s.querySelectorAll("button").forEach((b) => (b.disabled = !0));
+        s.querySelector("[data-x]").classList.add("bad");
+        let inp = gInput("Escribe la corrección"),
+          chk = () => {
+            if (!inp.value.trim() || fin) return inp.focus();
+            inp.disabled = !0;
+            let g = cuCheck(inp.value, [e.a], !0);
+            end(g.v === "ok" && miss < 2, inp.value.trim(), g.v === "ok" ? { note: miss < 2 ? g.note : "La corrección es buena; te costó encontrar el error." } : { tip: `Escribiste «${inp.value.trim()}».` });
+          };
+        (ext.replaceChildren(A("form", { onsubmit: (v) => (v.preventDefault(), chk()) }, inp), cuKeys(inp)), act.replaceChildren(A("button", { class: "btn primary", onclick: chk }, "Comprobar")), inp.focus());
+      };
+    s.append(
+      ...toks.map(([t, x]) =>
+        A(
+          "button",
+          {
+            ...(x ? { "data-x": "1" } : {}),
+            onclick: (v) => {
+              if (x) return found();
+              (miss++, v.currentTarget.classList.add("no"), (ask.textContent = "Esa está bien. Busca otra."), miss >= 2 && found());
+            },
+          },
+          t,
+        ),
+      ),
+    );
+    body = [ask, s, ext];
+  } else if (e.k === "b") {
+    let low = (t) => t[0].toLowerCase() + t.slice(1),
+      base = e.a[0].split(" ").map((t, i) => (i ? t : low(t))),
+      put = [],
+      mix = di(base.map((t, i) => [t, i])),
+      line = A("div", { class: "cu-sent build" }),
+      bank = A("div", { class: "cu-bank" }),
+      btn = A(
+        "button",
+        {
+          class: "btn primary",
+          disabled: !0,
+          onclick: () => {
+            let got = put.map((p) => p[0]).join(" "),
+              al = [...e.a, ...(Z.alts[e.id] || [])],
+              hit = al.find((a) => gN1(a).toLowerCase() === gN1(got).toLowerCase());
+            (line.classList.add(hit ? "ok" : "bad"), end(!!hit, got, hit ? { ans: hit } : { tag: "Orden" }));
+          },
+        },
+        "Comprobar",
+      ),
+      draw = () => {
+        let b = (p, f) => A("button", { class: "cu-tok", onclick: () => !fin && (f(), draw()) }, p[0]);
+        (line.replaceChildren(...(put.length ? put.map((p) => b(p, () => put.splice(put.indexOf(p), 1))) : [A("span", { class: "ph" }, "Toca las palabras en orden")])),
+          bank.replaceChildren(...mix.filter((p) => !put.includes(p)).map((p) => b(p, () => put.push(p)))),
+          (btn.disabled = put.length !== base.length));
+      };
+    (draw(), act.append(btn), (body = [A("div", { class: "cu-ask" }, "Construye la frase"), A("div", { class: "cu-es" }, e.es), line, bank]));
+  } else {
+    let inp = gInput("Escribe en alemán"),
+      hint = 0,
+      hb = A("div", { class: "pr-note c" }),
+      chk = () => {
+        if (!inp.value.trim() || fin) return inp.focus();
+        inp.disabled = !0;
+        let g = cuCheck(inp.value, [...e.a, ...(Z.alts[e.id] || [])], l?.um);
+        end(g.v === "ok", inp.value.trim(), g);
+      };
+    ((body = [A("div", { class: "cu-ask" }, "Dilo en alemán"), A("div", { class: "cu-es" }, e.es), A("form", { onsubmit: (v) => (v.preventDefault(), chk()) }, inp), cuKeys(inp), hb]),
+      act.append(
+        A(
+          "button",
+          {
+            class: "btn",
+            onclick: () => {
+              let w = e.a[0].split(" ");
+              ((hint = Math.min(w.length - 1, hint + 1)), (hb.textContent = w.slice(0, hint).join(" ") + " …"), inp.focus());
+            },
+          },
+          "Pista",
+        ),
+        A("button", { class: "btn primary", onclick: chk }, "Comprobar"),
+      ),
+      setTimeout(() => inp.isConnected && inp.focus({ preventScroll: !0 }), 80));
+  }
+  host.replaceChildren(A("div", { class: "cu-item" }, ...body, fb, act));
+}
+// Lista de ejercicios: lo fallado vuelve al final hasta que sale
+function cuRun(items, host, done, { retry = !0, head = "" } = {}) {
+  let q = items.map((i) => ({ ...i, first: !0 })),
+    tot = q.length,
+    good = 0,
+    ok = 0,
+    miss = [],
+    c = cuS(),
+    top = A("div"),
+    box = A("div"),
+    go = () => {
+      if (!q.length) return done({ total: tot, good, bad: tot - good, miss });
+      let it = q[0];
+      (top.replaceChildren(au(ok, tot), A("div", { class: "cu-top" }, A("span", null, it.first ? head || it.l.name : "Otra vez, ahora sí"), A("span", null, `${ok} / ${tot}`))),
+        cuItem(it.e, it.l, box, (r) => {
+          (q.shift(), lg());
+          if (it.first) {
+            let x = c.x[it.e.id] || { s: 0, k: 0 };
+            ((x.s = r ? x.s + 1 : 0), r || x.k++, (x.t = Date.now()), (c.x[it.e.id] = x));
+            r ? good++ : miss.push(it);
+            c.e = c.e.filter((k) => k !== it.e.id);
+            r || c.e.unshift(it.e.id);
+          }
+          (r || !retry || (it.n || 0) >= 2 ? ok++ : q.push({ ...it, first: !1, n: (it.n || 0) + 1 }), Sr(), er.scrollTo?.(0, 0), go());
+        }));
+    };
+  (host.replaceChildren(A("div", { class: "pr-game" }, top, box)), go());
+}
+function cuGrade(l, ratio) {
+  let c = cuS(),
+    s = c.l[l.id] || { v: 0 },
+    ok = ratio >= 0.7,
+    same = s.t && _n(new Date(s.t)) === _n();
+  ((s.v = ok ? (same && s.v ? s.v : Math.min(6, s.v + 1)) : Math.max(1, s.v - 1)), (s.d = Date.now() + (ok ? $h[s.v] : 1) * $a - 6 * 36e5), (s.t = Date.now()), (c.l[l.id] = s), Sr());
+}
+var cuDue = () => cuLes().filter((l) => cuS().l[l.id]?.v && cuS().l[l.id].d <= Date.now()),
+  cuStat = (l) => {
+    let s = cuS().l[l.id];
+    return !s?.v ? "new" : s.v >= 4 ? "master" : s.d <= Date.now() ? "due" : "learn";
+  };
+function cuNext() {
+  let c = cuS(),
+    p = cuLes().filter((l) => !c.l[l.id]?.v),
+    g = c.diag || {};
+  return p.filter((l) => g[l.id] === 0)[0] || p.filter((l) => g[l.id] == null)[0] || p[0] || null;
+}
+function cuLeast(l, n, kinds = "wbf") {
+  let c = cuS();
+  return di(cuEx(l).filter((e) => kinds.includes(e.k)))
+    .sort((a, b) => (c.x[a.id]?.t || 0) - (c.x[b.id]?.t || 0))
+    .slice(0, n)
+    .map((e) => ({ e, l }));
+}
+// Mezcla lecciones distintas para que haya que decidir qué regla toca
+function cuReview(n = 8) {
+  let c = cuS(),
+    ls = cuDue().sort((a, b) => c.l[a.id].d - c.l[b.id].d).slice(0, 4),
+    out = [];
+  if (!ls.length) return [];
+  let per = Math.max(2, Math.floor(n / ls.length)),
+    g = ls.map((l) => cuLeast(l, per));
+  for (let i = 0; i < per; i++) for (let x of g) x[i] && out.push(x[i]);
+  return out.slice(0, n);
+}
+function cuGradeMix(items, miss) {
+  let by = new Map();
+  for (let i of items) by.set(i.l, [...(by.get(i.l) || []), miss.some((m) => m.e.id === i.e.id) ? 0 : 1]);
+  for (let [l, r] of by) cuGrade(l, r.reduce((a, b) => a + b, 0) / r.length);
+}
+function cuTable(l) {
+  return A(
+    "div",
+    { class: "cu-tw" },
+    A("table", { class: "cu-tab" }, ...l.table.map((r, i) => A("tr", null, ...r.map((x, j) => A(i && j ? "td" : "th", null, x))))),
+  );
+}
+function cuRule(l) {
+  return A("div", { class: "cu-rule" }, A("ul", null, ...l.rule.map((r) => A("li", null, cuMd(r)))), cuTable(l), A("div", { class: "cu-esp" }, A("b", null, "Ojo, hispanohablante"), A("p", null, l.esp)));
+}
+function cuDlg(l) {
+  return A(
+    "div",
+    { class: "cu-dlg" },
+    ...l.dlg.map(([w, d, s], i) => {
+      let t = A("small", { class: "hidden" }, s),
+        same = l.dlg[0][0] === w;
+      return A("div", { class: "cu-bub" + (same ? "" : " r"), onclick: () => (t.classList.toggle("hidden"), rl() && el(d)) }, A("em", null, w), A("div", null, d), t);
+    }),
+  );
+}
+// Lección: escuchar, descubrir, entender, practicar, usar
+function cuLesson(l, host = er, done = null) {
+  let step = (n, t, body, btn, go) => {
+      (host.replaceChildren(
+        A(
+          "div",
+          { class: "pr-game" },
+          A("div", { class: "cu-steps" }, ...["Lee", "Descubre", "Regla", "Practica", "Úsalo"].map((x, i) => A("span", { class: i < n ? "done" : i === n ? "on" : "" }, x))),
+          A("h2", { class: "cu-h" }, t),
+          ...body,
+          btn ? A("div", { class: "pr-act" }, A("button", { class: "btn primary", onclick: go }, btn)) : null,
+        ),
+      ),
+        er.scrollTo?.(0, 0));
+    },
+    s1 = () => step(0, l.goal, [A("p", { class: "cu-p" }, "Lee la conversación e intenta entenderla. Toca una frase para oírla y ver qué significa."), cuDlg(l)], "Entendida", s2),
+    s2 = () => {
+      let [q, o, w] = l.nq,
+        out = A("div"),
+        bs = di(o).map((x) =>
+          A(
+            "button",
+            {
+              class: "cu-opt",
+              onclick: (e) => {
+                let ok = x === o[0];
+                (bs.forEach((b) => ((b.disabled = !0), b.textContent === o[0] && b.classList.add("ok"))),
+                  ok || e.currentTarget.classList.add("bad"),
+                  out.replaceChildren(A("div", { class: "pr-verdict " + (ok ? "ok" : "casi") }, A("b", null, ok ? "¡Lo has visto!" : "Buen intento"), A("p", null, w)), A("div", { class: "pr-act" }, A("button", { class: "btn primary", onclick: s3 }, "Ver la regla"))), setTimeout(() => out.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60));
+              },
+            },
+            x,
+          ),
+        );
+      step(1, "¿Qué patrón ves?", [cuDlg(l), A("p", { class: "cu-p" }, A("b", null, q)), A("div", { class: "cu-opts col" }, bs), out]);
+    },
+    s3 = () => step(2, l.name, [cuRule(l)], "A practicar", s4),
+    s4 = () =>
+      cuRun(
+        l.ex.map((e) => ({ e, l })),
+        host,
+        (r) => (cuGrade(l, r.good / r.total), s5(r)),
+      ),
+    s5 = (r) => {
+      let [p, ck, model] = l.task,
+        ta = A("textarea", { class: "cu-ta", rows: 5, lang: "de", spellcheck: "false", autocapitalize: "sentences", placeholder: "Escribe aquí, aunque salga imperfecto" }),
+        out = A("div"),
+        fin = () => {
+          let c = cuS();
+          (ta.value.trim() && c.txt.unshift({ l: l.id, t: Date.now(), x: ta.value.trim() }), (c.txt = c.txt.slice(0, 30)), lg(), Sr(), done ? done(r) : cuEndLesson(l, r, host));
+        },
+        chk = () => {
+          if (cuTok(ta.value).length < 8) return (yt("Escribe un poco más, aunque sean dos frases"), ta.focus());
+          (b1.remove(),
+            out.replaceChildren(
+              A("p", { class: "cu-p" }, "Repasa tu texto con esta lista. Corrígelo arriba si ves algo:"),
+              ...ck.map((x) => A("label", { class: "cu-ck" }, A("input", { type: "checkbox" }), A("span", null, x))),
+              A("details", { class: "cu-det" }, A("summary", null, "Ver un ejemplo para comparar"), A("p", { class: "cu-model" }, model), cuSpk(model)),
+              A("div", { class: "pr-act" }, A("button", { class: "btn", onclick: () => cuCopy(ta.value, p) }, "Copiar para que lo corrija Claude"), A("button", { class: "btn primary", onclick: fin }, "Terminar lección")),
+            ));
+        },
+        b1 = A("div", { class: "pr-act" }, A("button", { class: "btn", onclick: () => ((ta.value = ""), fin()) }, "Hoy no"), A("button", { class: "btn primary", onclick: chk }, "Revisar"));
+      step(4, "Ahora, con tu vida", [A("p", { class: "cu-p" }, p), ta, cuKeys(ta), b1, out]);
+    };
+  s1();
+}
+async function cuCopy(t, p) {
+  try {
+    (await navigator.clipboard.writeText(`Estudio alemán A2 y soy hispanohablante. Consigna: ${p}\n\nMi texto:\n${t.trim()}\n\nCorrígelo así: 1) mi texto corregido con los cambios marcados, 2) por qué cada cambio, en español y corto, 3) mi error más repetido y 3 frases para practicarlo. No subas el nivel de A2.`),
+      yt("Copiado. Pégalo en un chat con Claude", 3e3));
+  } catch {
+    yt("No se pudo copiar");
+  }
+}
+function cuEndLesson(l, r, host) {
+  sl(host, {
+    title: r.good / r.total >= 0.7 ? "Lección aprendida" : "Lección hecha",
+    lines: [`${r.good} de ${r.total} a la primera`, r.good / r.total >= 0.7 ? "Volverá en unos días con frases que aún no has visto." : "Mañana la repasas en la clase, con frases distintas."],
+  });
+}
+function cuTest(l) {
+  let it = [...l.rev, l.ex[8], l.ex[6]].map((e) => ({ e, l }));
+  cuRun(
+    it,
+    er,
+    (r) => {
+      let ok = r.good >= 4,
+        c = cuS();
+      ok && ((c.l[l.id] = { v: Math.max(3, c.l[l.id]?.v || 0), d: Date.now() + 7 * $a, t: Date.now() }), Sr());
+      sl(er, {
+        title: ok ? "Dominada" : "Aún hay hueco",
+        lines: [`${r.good} de ${r.total} a la primera`, ok ? "Te la salto. Volverá en una semana para comprobarlo." : "Merece la pena hacer la lección."],
+        extra: ok ? null : A("div", { class: "pr-act" }, A("button", { class: "btn primary", onclick: () => cuLesson(l) }, "Hacer la lección")),
+      });
+    },
+    { retry: !1, head: "Prueba: " + l.name },
+  );
+}
+function cuDiag() {
+  let c = cuS();
+  cuRun(
+    cuLes().map((l) => ({ e: l.ex[8], l })),
+    er,
+    (r) => {
+      c.diag = Object.fromEntries(cuLes().map((l) => [l.id, r.miss.some((m) => m.l === l) ? 0 : 1]));
+      Sr();
+      let f = r.miss.map((m) => m.l);
+      sl(er, {
+        title: "Ya sé por dónde empezar",
+        lines: [`${r.good} de ${r.total} temas a la primera`, f.length ? "Tus clases empezarán por estos:" : "Vas muy bien. Haremos las lecciones para afianzar."],
+        extra: A("div", { class: "pr-chips" }, ...f.map((l) => A("span", { class: "pr-chip" }, l.name))),
+      });
+    },
+    { retry: !1, head: "Diagnóstico" },
+  );
+}
+function cuCourse() {
+  let nm = { new: "Por hacer", learn: "Aprendiendo", due: "Toca repasar", master: "Dominada" },
+    c = cuS();
+  er.replaceChildren(
+    A("p", { class: "cu-p" }, "Cada lección dura unos 10 minutos. Si ya te sabes un tema, demuéstralo con la prueba y te la salto."),
+    A("div", { class: "pr-act st" }, A("button", { class: "btn", onclick: () => fo("Diagnóstico", cuDiag) }, c.diag ? "Repetir diagnóstico" : "Diagnóstico: 12 frases")),
+    ...cuLes().map((l, i) => {
+      let st = cuStat(l),
+        again = c.l[l.id]?.v;
+      return A(
+        "details",
+        { class: "cu-les" },
+        A("summary", null, A("span", { class: "n " + st }, st === "master" ? "✓" : i + 1), A("span", { class: "tx" }, A("b", null, l.name), A("small", null, l.goal)), A("span", { class: "s " + st }, nm[st])),
+        A("div", { class: "pr-act st" }, A("button", { class: "btn", onclick: () => cuTest(l) }, "Ya me lo sé"), A("button", { class: "btn primary", onclick: () => cuLesson(l) }, again ? "Repetir lección" : "Empezar")),
+        again ? cuRule(l) : null,
+      );
+    }),
+  );
+}
+// Conversaciones
+var cuHit = (p, t) => {
+  let n = " " + t.toLowerCase().replace(/[.,!?;:«»"()…]/g, " ").replace(/\s+/g, " ").trim() + " ";
+  return p.split("|").some((x) => new RegExp(" " + x.trim().replace(/\*/g, "[^ ]*") + " ").test(n));
+};
+function cuMission(m, host = er, done = null) {
+  let i = 0,
+    full = 0,
+    log = A("div", { class: "cu-dlg" }),
+    box = A("div"),
+    who = m.id === "quedar" ? "Lena" : m.id === "finde" ? "Anna" : m.id === "ropa" ? "Dependiente" : m.id === "medico" ? "Médica" : m.id === "piso" ? "Casero" : "Compañera",
+    bub = (w, d, r, s) => {
+      let t = s ? A("small", { class: "hidden" }, s) : null;
+      return A("div", { class: "cu-bub" + (r ? " r" : ""), onclick: () => (t?.classList.toggle("hidden"), rl() && el(d)) }, A("em", null, w), A("div", null, d), t);
+    },
+    turn = () => {
+      if (i >= m.turns.length) {
+        let c = cuS();
+        ((c.m[m.id] = { n: (c.m[m.id]?.n || 0) + 1, best: Math.max(full, c.m[m.id]?.best || 0), t: Date.now() }), Sr());
+        return done
+          ? done({ total: m.turns.length, good: full })
+          : (box.replaceChildren(),
+            sl(box, {
+              title: "Conversación completa",
+              lines: [`${full} de ${m.turns.length} respuestas completas al primer intento`, "Repítela otro día sin mirar los ejemplos."],
+            }));
+      }
+      let t = m.turns[i],
+        tries = 0,
+        inp = A("textarea", { class: "cu-ta", rows: 2, lang: "de", spellcheck: "false", autocapitalize: "sentences", placeholder: "Tu respuesta en alemán" }),
+        out = A("div", { "aria-live": "polite" }),
+        act = A("div", { class: "pr-act" }),
+        ok = (x) => {
+          (log.append(bub("Tú", x, !0)), i++, lg(), turn());
+        },
+        send = () => {
+          let x = inp.value.trim();
+          if (!x) return inp.focus();
+          tries++;
+          let r = t.need.map(([p, n]) => [cuHit(p, x), n]),
+            all = r.every((y) => y[0]);
+          all && tries === 1 && full++;
+          (out.replaceChildren(
+            A(
+              "div",
+              { class: "pr-verdict " + (all ? "ok" : "casi") },
+              A("b", null, all ? "Tu mensaje lo tiene todo" : "Se te escapa algo"),
+              ...r.map(([y, n]) => A("div", { class: "cu-need" + (y ? " y" : "") }, (y ? "✓ " : "○ ") + n)),
+              all || tries > 1 ? A("div", { class: "cu-line okk" }, A("small", null, "Una forma natural: "), t.m) : null,
+            ),
+          ),
+            act.replaceChildren(
+              A("button", { class: "btn" + (all ? "" : " primary"), onclick: send }, all ? "Revisar otra vez" : "Probar de nuevo"),
+              all || tries > 1 ? A("button", { class: "btn" + (all ? " primary" : ""), onclick: () => ok(inp.value.trim() || x) }, "Seguir") : "",
+            ),
+            rl() && all && el(t.m),
+            setTimeout(() => act.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60));
+        };
+      (log.append(bub(who, t.de, !1, t.es)),
+        rl() && el(t.de),
+        act.append(A("button", { class: "btn primary", onclick: send }, "Enviar")),
+        box.replaceChildren(A("div", { class: "cu-say" }, A("small", null, `Tu turno · ${i + 1} de ${m.turns.length}`), t.say), inp, cuKeys(inp), out, act),
+        setTimeout(() => act.isConnected && act.scrollIntoView({ block: "nearest" }), 60));
+    };
+  (host.replaceChildren(A("div", { class: "pr-game" }, A("p", { class: "cu-p" }, m.sit + " Toca sus mensajes para oírlos y ver la traducción."), log, box, A("p", { class: "pr-note" }, "La app comprueba que estén las piezas clave, no cada palabra. Para una corrección completa, compara con el ejemplo."))), turn());
+}
+function cuNextMis() {
+  let c = cuS(),
+    kn = (m) => m.les.filter((l) => c.l[l]?.v).length / m.les.length;
+  return cuMis()
+    .slice()
+    .sort((a, b) => (c.m[a.id]?.n || 0) - (c.m[b.id]?.n || 0) || kn(b) - kn(a))[0];
+}
+function cuMissions() {
+  let c = cuS();
+  er.replaceChildren(
+    A("p", { class: "cu-p" }, "Alguien te habla y tú contestas con tus palabras. Te digo qué tienes que conseguir, no qué escribir."),
+    ...cuMis().map((m) =>
+      A("button", { class: "pr-tile", onclick: () => cuMission(m) }, A("span", { class: "ti", html: It("talk", 24) }), A("span", { class: "tx" }, A("b", null, m.name), A("small", null, m.sit)), c.m[m.id] ? A("span", { class: "bd" }, `${c.m[m.id].best}/${m.turns.length}`) : null),
+    ),
+  );
+}
+// Errores
+function cuErrs() {
+  let by = new Map(cuLes().flatMap((l) => cuEx(l).map((e) => [e.id, { e, l }])));
+  return cuS().e.map((id) => by.get(id)).filter(Boolean);
+}
+function cuErrors() {
+  let es = cuErrs(),
+    by = new Map();
+  for (let x of es) by.set(x.l, [...(by.get(x.l) || []), x]);
+  let gs = [...by].sort((a, b) => b[1].length - a[1].length);
+  er.replaceChildren(
+    es.length
+      ? A(
+          "div",
+          null,
+          A("p", { class: "cu-p" }, "Una frase sale de aquí cuando la aciertas a la primera."),
+          A("div", { class: "pr-act st" }, A("button", { class: "btn primary", onclick: () => cuRun(di(es).slice(0, 10), er, (r) => sl(er, { title: "Errores repasados", lines: [`${r.good} de ${r.total} resueltos`, `Te quedan ${cuErrs().length}`] }), { head: "Mis errores" }) }, `Practicar ${Math.min(10, es.length)}`)),
+          ...gs.map(([l, xs]) =>
+            A(
+              "details",
+              { class: "cu-les" },
+              A("summary", null, A("span", { class: "n due" }, xs.length), A("span", { class: "tx" }, A("b", null, l.name), A("small", null, l.goal))),
+              ...xs.map((x) => A("div", { class: "cu-err" }, A("b", null, cuFull(x.e)), A("small", null, x.e.y))),
+              A("div", { class: "pr-act st" }, A("button", { class: "btn", onclick: () => cuLesson(l) }, "Volver a la lección")),
+            ),
+          ),
+        )
+      : A("div", { class: "empty" }, A("b", null, "Sin errores pendientes"), "Aquí se guardan las frases que falles en las lecciones."),
+  );
+}
+// Palabras: primero se enseñan, luego se piden
+function cuWords(n, host, done, unit) {
+  let now = Date.now(),
+    fit = (w) => w.de.length < 26 && !/[…?!(]|\.\./.test(w.de) && w.de.split(" ").length <= 3,
+    all = cg().filter(fit),
+    due = all.filter((w) => Z.w[w.id] && Z.w[w.id].d <= now).sort((a, b) => Z.w[a.id].l - Z.w[b.id].l || Z.w[a.id].d - Z.w[b.id].d),
+    nw = di(all.filter((w) => !Z.w[w.id])).sort((a, b) => (b.u === unit) - (a.u === unit)),
+    k = Math.min(4, nbMax - nbToday()),
+    news = k > 0 ? nw.slice(0, k) : [],
+    q = [...due.slice(0, n - news.length).map((w) => ({ w, m: 1 }))],
+    tot,
+    ok = 0,
+    good = 0;
+  news.forEach((w, i) => q.splice(Math.min(q.length, i * 2), 0, { w, m: 0 }));
+  tot = q.length;
+  if (!tot) return done({ total: 0, good: 0 });
+  let exs = (w) => {
+      let b = w.art ? w.de.slice(w.art.length + (w.sep ?? " ").length) : w.de;
+      return b.length > 3 && [...Ve.sents.values()].find((s) => (" " + gN1(s.de) + " ").includes(" " + b + " "));
+    },
+    go = () => {
+      if (!q.length) return done({ total: tot, good });
+      let { w, m, r } = q.shift(),
+        put = (x, at) => q.splice(Math.min(q.length, at), 0, x),
+        top = [au(ok, tot), A("div", { class: "cu-top" }, A("span", null, m ? "¿Cómo se dice?" : "Palabra nueva"), A("span", null, `${ok} / ${tot}`))];
+      if (!m) {
+        let s = exs(w);
+        (host.replaceChildren(
+          A(
+            "div",
+            { class: "pr-game" },
+            ...top,
+            A(
+              "div",
+              { class: "cu-new" },
+              A("div", { class: "de" }, ru(w), cuSpk(w.de)),
+              A("div", { class: "es" }, w.es),
+              w.x ? A("small", null, w.x) : null,
+              s ? A("div", { class: "ex", onclick: () => el(s.de) }, A("b", null, s.de), A("small", null, s.es)) : null,
+            ),
+            A("p", { class: "cu-p c" }, "Dila en voz alta e imagina la escena. Ahora te la pido de memoria."),
+            A("div", { class: "pr-act" }, A("button", { class: "btn primary", onclick: () => (put({ w, m: 1, r: "n" }, 2), go()) }, "La tengo")),
+          ),
+        ),
+          rl() && el(w.de));
+        return;
+      }
+      let inp = gInput(w.art ? "con artículo" : ""),
+        fb = A("div", { "aria-live": "polite" }),
+        hint = !1,
+        fin = !1,
+        act = A("div", { class: "pr-act" }),
+        chk = () => {
+          if (fin) return;
+          if (!inp.value.trim()) return inp.focus();
+          ((fin = !0), (inp.disabled = !0));
+          let v = gCmp(inp.value, w.de.split(/\s+\/\s+|;\s*/).filter(Boolean)),
+            y = v !== "bad",
+            nt1 = "";
+          if (!y && w.art) {
+            let b = Yr(gN1(w.de.slice(w.art.length + 1))),
+              t = Yr(gN1(inp.value)).split(" ");
+            t.at(-1) === b && (nt1 = t.length > 1 ? `La palabra es esa; el artículo es «${w.art}».` : `Falta el artículo: «${w.art}».`);
+          }
+          (r === "x" ? lg() : rg(w.id, y ? (r === "n" || hint ? 1 : 2) : 0), y ? (ok++, r !== "x" && good++) : put({ w, m: 1, r: "x" }, 3));
+          (fb.replaceChildren(gVerdict(v, A("div", { class: "pr-sol" }, ru(w), w.x ? A("small", null, " · " + w.x) : null)), nt1 ? A("p", { class: "cu-p c" }, nt1) : ""),
+            rl() && el(w.de),
+            act.replaceChildren(A("button", { class: "btn primary", onclick: go }, "Continuar")),
+            act.firstChild.focus({ preventScroll: !0 }));
+        };
+      act.append(
+        A("button", { class: "btn", onclick: () => ((hint = !0), (inp.value = w.art ? w.de.slice(0, w.art.length + 2) : w.de.slice(0, 2)), inp.focus()) }, "Pista"),
+        A("button", { class: "btn primary", onclick: chk }, "Comprobar"),
+      );
+      (host.replaceChildren(A("div", { class: "pr-game" }, ...top, A("div", { class: "cu-es big" }, w.es), A("form", { onsubmit: (e) => (e.preventDefault(), chk()) }, inp), cuKeys(inp), fb, act)), setTimeout(() => inp.isConnected && inp.focus({ preventScroll: !0 }), 80));
+    };
+  go();
+}
+// Clase de hoy
+function cuToday() {
+  let c = cuS(),
+    d = _n();
+  if (c.day?.d !== d || !c.day.i) {
+    let rv = cuDue().length > 0,
+      nx = cuNext(),
+      n = Object.keys(c.l).length,
+      mis = c.lastMis !== d && n >= 2 && n % 2 === 0 && cuNextMis(),
+      p = [["w", ""]];
+    (rv && p.push(["r", ""]), nx && !(rv && mis && cuDue().length > 3) && p.push(["l", nx.id]), (mis || !nx) && p.push(["m", cuNextMis()?.id]));
+    ((c.day = { d, p, i: 0, r: [] }), Sr());
+  }
+  return c.day;
+}
+function cuPart([k, id]) {
+  let l = k === "l" ? cuLes().find((x) => x.id === id) : null,
+    m = k === "m" ? cuMis().find((x) => x.id === id) : null;
+  return k === "w"
+    ? ["Palabras", "Repasas las que tocan y aprendes hasta 4 nuevas", "3 min"]
+    : k === "r"
+      ? ["Repaso de gramática", "Reglas mezcladas, con frases que apenas has visto", "4 min"]
+      : k === "l"
+        ? ["Lección: " + (l?.name || ""), l?.goal || "", "10 min"]
+        : ["Conversación: " + (m?.name || ""), m?.sit || "", "6 min"];
+}
+function cuClass() {
+  let c = cuS(),
+    t = cuToday(),
+    fin = t.i >= t.p.length,
+    adv = (r) => {
+      ((t.r[t.i] = r && r.total ? [r.good, r.total] : null), t.i++, Sr(), er.scrollTo?.(0, 0), cuClass());
+    },
+    start = () => {
+      let [k, id] = t.p[t.i];
+      if (k === "w") return cuWords(8, er, adv, (cuLes().find((l) => t.p.some((p) => p[1] === l.id)) || {}).u);
+      if (k === "r") {
+        let it = cuReview();
+        return it.length ? cuRun(it, er, (r) => (cuGradeMix(it, r.miss), adv(r)), { head: "Repaso" }) : adv(null);
+      }
+      if (k === "l") {
+        let l = cuLes().find((x) => x.id === id);
+        return l ? cuLesson(l, er, adv) : adv(null);
+      }
+      let m = cuMis().find((x) => x.id === id);
+      return m ? cuMission(m, er, (r) => ((c.lastMis = _n()), adv(r))) : adv(null);
+    },
+    er1 = cuErrs().slice(0, 3);
+  er.replaceChildren(
+    A("h2", { class: "cu-h" }, fin ? "Clase terminada" : t.i ? "Seguimos" : "Tu clase de hoy"),
+    A(
+      "div",
+      { class: "cu-plan" },
+      ...t.p.map((p, i) => {
+        let [n, s, d] = cuPart(p);
+        return A("div", { class: "cu-pl" + (i < t.i ? " done" : i === t.i ? " on" : "") }, A("i", null, i < t.i ? "✓" : i + 1), A("div", { class: "tx" }, A("b", null, n), A("small", null, i < t.i && t.r[i] ? `${t.r[i][0]} de ${t.r[i][1]} a la primera` : s)), A("span", null, i < t.i ? "" : d));
+      }),
+    ),
+    fin
+      ? A(
+          "div",
+          null,
+          er1.length ? A("div", { class: "cu-rule" }, A("b", null, "Llévate esto de hoy"), ...er1.map((x) => A("div", { class: "cu-err" }, A("b", null, cuFull(x.e)), A("small", null, x.e.y)))) : null,
+          A("div", { class: "pr-act" }, er1.length ? A("button", { class: "btn", onclick: cuErrors }, "Repasar mis errores") : "", A("button", { class: "btn primary", onclick: () => history.back() }, "Hasta mañana")),
+        )
+      : A("div", { class: "pr-act" }, A("button", { class: "btn primary big", onclick: start }, t.i ? "Continuar" : "Empezar")),
+  );
+}
+function cuHome(u) {
+  if (Z.lang !== "de" || !cuLes().length) return [];
+  let c = cuS(),
+    t = cuToday(),
+    fin = t.i >= t.p.length,
+    done = cuLes().filter((l) => c.l[l.id]?.v).length,
+    nE = cuErrs().length,
+    first = !c.diag && !done;
+  return [
+    A(
+      "div",
+      { class: "cu-hero" },
+      A("h2", null, first ? "Vamos a ver qué sabes" : fin ? "Clase de hoy, hecha" : t.i ? "Tienes la clase a medias" : "Tu clase de hoy"),
+      A("p", null, first ? "Escribe 12 frases, una por tema. Con eso decido por dónde empezar." : fin ? "Vuelve mañana: ahí es cuando se fija lo de hoy." : t.p.slice(t.i).map((p) => cuPart(p)[0]).join(" · ")),
+      A("div", { class: "pr-act st" }, first ? A("button", { class: "btn", onclick: () => fo("Clase de hoy", cuClass) }, "Saltar a la clase") : null, first ? A("button", { class: "btn primary", onclick: () => fo("Diagnóstico", cuDiag) }, "Empezar") : A("button", { class: "btn primary", onclick: () => fo("Clase de hoy", cuClass) }, fin ? "Ver resumen" : t.i ? "Continuar" : "Empezar")),
+    ),
+    u("list", "Curso de gramática", "12 lecciones que explican antes de preguntar", () => fo("Curso", cuCourse), `${done} / ${cuLes().length}`),
+    u("talk", "Conversaciones", "Contesta con tus palabras en situaciones reales", () => fo("Conversaciones", cuMissions)),
+    u("flag", "Mis errores", "Las frases que fallaste y por qué", () => fo("Mis errores", cuErrors), nE ? String(nE) : null),
+  ];
+}
+function cuMerge(i) {
+  let c = cuS();
+  for (let k of ["l", "x", "m"]) for (let [a, b] of Object.entries(i[k] || {})) (!c[k][a] || (b.t || 0) > (c[k][a].t || 0)) && (c[k][a] = b);
+  ((c.e = AC([...c.e, ...(i.e || [])]).filter((k) => !(c.x[k]?.s > 0))), (c.diag ||= i.diag));
+  for (let t of i.txt || []) c.txt.some((x) => x.t === t.t) || c.txt.push(t);
 }
 
 function sl(i, { title: t, lines: e, again: r, extra: n }) {
