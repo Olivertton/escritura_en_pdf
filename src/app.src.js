@@ -342,6 +342,7 @@ var qA,
       sound:
         '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
       flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+      chevd: '<path d="M5 9l7 7 7-7"/>',
       talk: '<path d="M4 5h16v11H11l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/>',
       forge: '<path d="M4 10h12a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M8 14l-1 5h10l-1-5M16 10l4-2M10 6V3M14 7l2-3"/>',
       rain: '<rect x="4" y="3" width="7" height="6" rx="1.5"/><rect x="13" y="8" width="7" height="6" rx="1.5"/><path d="M7.5 12v3M16.5 17v3M4 21h16"/>',
@@ -55135,10 +55136,9 @@ var z0 = class {
           { class: "lib-top" },
           this.title,
           A("button", {
-            class: "ibtn",
-            title: "Practicar idiomas",
+            class: "lib-pr",
             "aria-label": "Practicar idiomas",
-            html: It("cards", 22),
+            html: It("talk", 22) + "<span>Practicar</span>",
             onclick: () => rb({ exit: () => this.show() }),
           }),
           A("button", {
@@ -55252,12 +55252,32 @@ var z0 = class {
         }
         r.append(l);
       }
+      let last = !this.folder && t.slice().sort((l, c) => (c.opened || 0) - (l.opened || 0))[0];
+      if (last) {
+        let l = last.order ? last.order.length : last.pages || 1,
+          c = Math.min(l, (last.lastPage || 0) + 1);
+        r.prepend(
+          A(
+            "button",
+            { class: "lib-now", onclick: () => RA(last.id) },
+            A("span", { class: "cov", style: last.thumb ? { backgroundImage: `url(${last.thumb})` } : null }),
+            A(
+              "span",
+              { class: "tx" },
+              A("small", null, "Sigue donde lo dejaste"),
+              A("b", null, last.name),
+              A("span", { class: "pbar" }, A("i", { style: { width: (c / l) * 100 + "%" } })),
+              A("small", null, `P\xE1gina ${c} de ${l}` + (last.study?.total ? `, ${Ed(last.study.total)} de estudio` : "")),
+            ),
+            A("span", { class: "go" }, "Abrir"),
+          ),
+        );
+      }
       let a = t
         .filter((l) => (l.folder || null) === (this.folder || null))
         .sort((l, c) => (c.opened || 0) - (l.opened || 0));
       if (a.length) {
         !this.folder &&
-          e.length &&
           r.append(A("div", { class: "sect" }, "Documentos"));
         let l = A("div", { class: "grid" });
         for (let c of a) l.append(this.docCard(c));
@@ -55303,8 +55323,7 @@ var z0 = class {
             "div",
             { class: "sub" },
             e?.sub ||
-              `${r || "?"} p\xE1g \xB7 ${Ln(t.size || 0)}` +
-                (t.study?.total ? ` \xB7 ${Ed(t.study.total)}` : ""),
+              (t.lastPage ? `P\xE1gina ${t.lastPage + 1} de ${r || "?"}` : `${r || "?"} p\xE1ginas`),
           ),
         ),
         A("button", {
@@ -55544,7 +55563,7 @@ var z0 = class {
             () => this.toggleDark(),
             "darkB",
           ),
-          this.ibtn("focus", "Modo foco", () => this.setFocus(!0)),
+          this.ibtn("focus", "Pantalla completa", () => this.setFocus(!0)),
           this.ibtn("more", "M\xE1s", (e) => this.moreMenu(e.currentTarget)),
         )),
         (this.toolBtns = {}));
@@ -55581,13 +55600,13 @@ var z0 = class {
         (this.miniPop = A("div", { class: "mini-pop hidden" })),
         (this.edge = A("div", {
           class: "edge",
+          title: "Mostrar herramientas",
           onpointerdown: (e) => e.pointerType !== "pen" && this.showMini(!0),
         })),
         (this.el = A(
           "div",
           { class: "reader" },
-          this.topbar,
-          this.toolbar,
+          A("div", { class: "bars" }, this.topbar, this.toolbar),
           this.opts,
           this.stage,
           this.mini,
@@ -55627,7 +55646,9 @@ var z0 = class {
         }),
         this.viewerEl.addEventListener(
           "pointerdown",
-          () => this.touchActivity(),
+          (e) => {
+            (e.pointerType === "pen" && this.closeMiniPop(), this.touchActivity());
+          },
           !0,
         ),
         this.viewerEl.addEventListener("scroll", () => this.touchActivity(), {
@@ -55646,7 +55667,7 @@ var z0 = class {
     }
     ibtn(t, e, r, n) {
       let s = A("button", {
-        class: "ibtn",
+        class: "ibtn i-" + t,
         title: e,
         "aria-label": e,
         html: It(t, 22),
@@ -55670,6 +55691,7 @@ var z0 = class {
         this.setFocus(!1, !0),
         this.syncTools(),
         this.syncHistory(),
+        this.saveDot.classList.remove("busy"),
         this.syncSettings(),
         this.updatePage(this.viewer.cur),
         this.studyStart(),
@@ -55758,125 +55780,27 @@ var z0 = class {
       return [A("label", null, t), l, a];
     }
     renderOpts() {
-      let t = this.opts;
-      t.replaceChildren();
-      let e = this.input.tool;
-      t.style.display = this.optsHidden ? "none" : "flex";
-      let r = () => {
-        (cr(), this.renderOpts(), this.renderMini());
-      };
-      if (e === "pen" || e === "hl") {
-        let n = nt.tools[e === "hl" ? "hl" : "pen"];
-        (t.append(
-          ...this.swatches(e === "hl" ? Md : la, n.color, (s) => {
-            ((n.color = s), r());
-          }),
-        ),
-          t.append(
-            ...this.slider(
-              "Grosor",
-              e === "hl" ? 4 : 0.5,
-              e === "hl" ? 24 : 6,
-              e === "hl" ? 1 : 0.1,
-              n.w,
-              (s) => {
-                ((n.w = s), cr(), this.updatePreview());
-              },
-            ),
-          ),
-          t.append(
-            ...(e === "hl" ? [6, 9, 14, 20] : [0.8, 1.4, 2.2, 3.5]).map((s) => {
-              let o = Math.max(3, Math.min(22, s * (e === "hl" ? 1 : 2.6)));
-              return A(
-                "button",
-                {
-                  class: "wpre" + (Math.abs(n.w - s) < 0.05 ? " on" : ""),
-                  title: "Grosor " + s,
-                  "aria-label": "Grosor " + s,
-                  onclick: () => {
-                    ((n.w = s), r());
-                  },
-                },
-                A("i", {
-                  style: {
-                    width: o + "px",
-                    height: o + "px",
-                    background: n.color,
-                    opacity: e === "hl" ? 0.55 : 1,
-                  },
-                }),
-              );
-            }),
-          ),
-          (this.preview = A("div", { class: "preview" }, A("i"))),
-          t.append(this.preview),
-          this.updatePreview());
-      } else if (e === "eraser")
-        t.append(
-          ...this.slider("Tama\xF1o", 6, 40, 1, nt.tools.eraser.r, (n) => {
-            ((nt.tools.eraser.r = n), cr());
-          }),
-        );
-      else if (e === "shape") {
-        let n = nt.tools.shape;
-        for (let [s, o, a] of [
-          ["line", "line", "L\xEDnea"],
-          ["arrow", "arrow", "Flecha"],
-          ["rect", "rect", "Rect\xE1ngulo"],
-          ["ellipse", "ellipse", "Elipse"],
-        ])
-          t.append(
-            A("button", {
-              class: "ibtn" + (n.kind === s ? " on" : ""),
-              title: a,
-              "aria-label": a,
-              html: It(o, 22),
-              onclick: () => {
-                ((n.kind = s), r());
-              },
-            }),
-          );
-        (t.append(
-          ...this.swatches(la, n.color, (s) => {
-            ((n.color = s), r());
-          }),
-        ),
-          t.append(
-            ...this.slider("Grosor", 0.5, 6, 0.1, n.w, (s) => {
-              ((n.w = s), cr());
-            }),
-          ));
-      } else if (e === "text") {
-        let n = nt.tools.text;
-        (t.append(
-          ...this.swatches(la, n.color, (s) => {
-            ((n.color = s), r());
-          }),
-        ),
-          t.append(
-            ...this.slider("Tama\xF1o", 8, 40, 1, n.size, (s) => {
-              ((n.size = s), cr());
-            }),
-          ),
-          t.append(A("label", null, "Toca en la p\xE1gina para escribir")));
-      } else
-        e === "lasso"
-          ? t.append(
-              A(
-                "label",
-                null,
-                "Rodea trazos para seleccionarlos; arr\xE1stralos para moverlos o tira de la esquina para escalar.",
-              ),
-            )
-          : e === "crop"
-            ? t.append(
-                A(
-                  "label",
-                  null,
-                  "Dibuja un recuadro en diagonal sobre la parte que quieres; despu\xE9s eliges copiarla o a\xF1adirla a una p\xE1gina de apuntes.",
-                ),
-              )
-            : (t.style.display = "none");
+      let t = this.opts,
+        e = this.input.tool,
+        r = this.toolCfg(e),
+        n = () => {
+          (cr(), this.renderOpts(), this.renderMini());
+        },
+        s = { lasso: "Rodea trazos para seleccionarlos. Luego arrástralos o tira de la esquina.", crop: "Dibuja un recuadro sobre lo que quieras copiar o llevar a tus apuntes." }[e];
+      ((this.preview = null), (t.style.display = this.optsHidden || (!r && !s) ? "none" : "flex"));
+      if (!r) return t.replaceChildren(s ? A("label", null, s) : "");
+      let o = A("div", { class: "og" }, ...this.presets(e, n)),
+        a = () => A("span", { class: "sep" });
+      t.replaceChildren(
+        ...(e === "shape" ? [A("div", { class: "og" }, ...this.shapeKinds(n)), a()] : []),
+        o,
+        ...(r.colors ? [a(), A("div", { class: "og" }, ...this.swatches(r.colors, r.o.color, (l) => ((r.o.color = l), n())))] : []),
+        a(),
+        ...this.slider(r.name, ...r.range, r.o[r.k], (l) => {
+          ((r.o[r.k] = l), cr(), this.renderMini(), this.updatePreview(), o.replaceChildren(...this.presets(e, n)));
+        }),
+      );
+      e === "pen" || e === "hl" ? ((this.preview = A("div", { class: "preview", title: "Así se verá en la página" }, A("i"))), t.append(this.preview), this.updatePreview()) : e === "text" && t.append(A("label", null, "Toca en la página para escribir"));
     }
     updatePreview() {
       if (!this.preview) return;
@@ -55910,171 +55834,145 @@ var z0 = class {
               document.exitFullscreen().catch(() => {})),
         requestAnimationFrame(() => this.viewer.onResize()));
     }
-    renderMini() {
-      let t = this.mini;
-      t.replaceChildren();
-      let e = (n, s, o, a) =>
-          A("button", {
-            class: "ibtn" + (a ? " on" : ""),
-            title: s,
-            "aria-label": s,
-            html: It(n, 22),
-            onclick: (l) => {
-              (o(l), this.showMini(!0));
-            },
-          }),
-        r = this.input.tool;
-      let sz = () => {
-        let k = r === "eraser" ? "eraser" : r === "hl" ? "hl" : "pen",
-          o = nt.tools[k],
-          a =
-            k === "eraser"
-              ? Math.max(4, Math.min(22, o.r * 0.6))
-              : Math.max(3, Math.min(20, o.w * (k === "hl" ? 1 : 2.6))),
-          l = A("i", {
-            style: {
-              width: a + "px",
-              height: a + "px",
-              background:
-                k === "eraser" ? "transparent" : k === "hl" ? o.color : o.color,
-              opacity: k === "hl" ? 0.55 : 1,
-              border: k === "eraser" ? "2px solid currentColor" : "none",
-            },
-          });
-        return A(
-          "button",
-          {
-            class: "ibtn mini-size" + (this.miniPop.classList.contains("hidden") ? "" : " on"),
-            title: "Grosor",
-            "aria-label": "Grosor",
-            onclick: (c) => {
-              (c.stopPropagation(), this.toggleMiniPop());
-            },
-          },
-          l,
-        );
-      };
-      if (
-        (t.append(
-          e("unfocus", "Salir del modo foco", () => this.setFocus(!1)),
-          A("span", { class: "sep" }),
-          e(
-            "pen",
-            "Bol\xEDgrafo",
-            () => this.selectToolMini("pen"),
-            r === "pen",
-          ),
-          e(
-            "highlighter",
-            "Resaltador",
-            () => this.selectToolMini("hl"),
-            r === "hl",
-          ),
-          e(
-            "eraser",
-            "Goma",
-            () => this.selectToolMini("eraser"),
-            r === "eraser",
-          ),
-          e("lasso", "Lazo", () => this.selectToolMini("lasso"), r === "lasso"),
-        ),
-        r === "pen" || r === "hl")
-      ) {
-        let n = nt.tools[r],
-          s = (r === "hl" ? Md : la).slice(0, innerWidth < 640 ? 3 : 5);
-        t.append(
-          A("span", { class: "sep" }),
-          ...s.map((o) =>
-            A("button", {
-              class:
-                "swatch" +
-                (o.toLowerCase() === n.color.toLowerCase() ? " on" : ""),
-              style: { background: o },
-              "aria-label": "Color",
-              onclick: () => {
-                ((n.color = o), cr(), this.renderMini(), this.showMini(!0));
-              },
-            }),
-          ),
-          sz(),
-        );
-      } else r === "eraser" && t.append(A("span", { class: "sep" }), sz());
-      t.append(
-        A("span", { class: "sep" }),
-        e("camera", "A\xF1adir foto", () => this.addPhoto()),
-        this.undoB2,
-        this.redoB2,
-        A("span", { class: "sep" }),
+    toolCfg(t) {
+      let e = nt.tools,
+        r = {
+          pen: { o: e.pen, k: "w", name: "Grosor", pre: [0.8, 1.4, 2.2, 3.5], range: [0.5, 6, 0.1], f: 3.4, colors: la },
+          hl: { o: e.hl, k: "w", name: "Grosor", pre: [6, 9, 14, 20], range: [4, 24, 1], f: 1, colors: Md },
+          eraser: { o: e.eraser, k: "r", name: "Tamaño", pre: [8, 14, 24, 36], range: [6, 40, 1], f: 0.6 },
+          shape: { o: e.shape, k: "w", name: "Grosor", pre: [0.8, 1.4, 2.2, 3.5], range: [0.5, 6, 0.1], f: 3.4, colors: la },
+          text: { o: e.text, k: "size", name: "Tamaño", pre: [12, 16, 22, 30], range: [8, 40, 1], colors: la },
+        }[t];
+      return r || null;
+    }
+    // Muestra visual de un tamaño: punto, aro (goma) o letra (texto)
+    sizeMark(t, e, r) {
+      if (t === "text") return A("b", { class: "mk", style: { fontSize: Math.max(12, Math.min(26, e * 0.8)) + "px" } }, "A");
+      let n = Math.max(2.5, Math.min(24, e * r.f));
+      return A("i", {
+        class: "mk" + (t === "eraser" ? " ring" : ""),
+        style: { width: n + "px", height: n + "px", background: t === "eraser" ? "transparent" : r.o.color, opacity: t === "hl" ? 0.6 : 1 },
+      });
+    }
+    presets(t, e) {
+      let r = this.toolCfg(t);
+      return r.pre.map((n) =>
         A(
           "button",
-          { class: "pageind", onclick: () => this.goToPrompt() },
-          this.pageInd.textContent,
+          {
+            class: "wpre" + (Math.abs(r.o[r.k] - n) < 0.05 ? " on" : ""),
+            title: r.name + " " + n,
+            "aria-label": r.name + " " + n,
+            onclick: () => {
+              ((r.o[r.k] = n), e());
+            },
+          },
+          this.sizeMark(t, n, r),
         ),
       );
+    }
+    shapeKinds(t) {
+      let e = nt.tools.shape;
+      return [
+        ["line", "Línea"],
+        ["arrow", "Flecha"],
+        ["rect", "Rectángulo"],
+        ["ellipse", "Elipse"],
+      ].map(([r, n]) =>
+        A("button", {
+          class: "ibtn" + (e.kind === r ? " on" : ""),
+          title: n,
+          "aria-label": n,
+          html: It(r, 22),
+          onclick: () => {
+            ((e.kind = r), t());
+          },
+        }),
+      );
+    }
+    renderMini() {
+      let t = this.mini,
+        e = this.input.tool,
+        r = this.toolCfg(e),
+        n = (l, c, h, u, d) =>
+          A("button", {
+            class: "ibtn" + (u ? " on" : "") + (d || ""),
+            title: c,
+            "aria-label": c,
+            html: It(l, 23),
+            onclick: (f) => {
+              (f.stopPropagation(), h(f), this.showMini(!0));
+            },
+          }),
+        s = (l, c, h) => n(c, h, () => (e === l && r ? this.toggleMiniPop() : e !== l && this.selectToolMini(l)), e === l),
+        o = [
+          n("unfocus", "Salir de pantalla completa", () => this.setFocus(!1)),
+          A("span", { class: "sep" }),
+          s("pen", "pen", "Bolígrafo"),
+          s("hl", "highlighter", "Resaltador"),
+          s("eraser", "eraser", "Goma"),
+          s("lasso", "lasso", "Lazo"),
+          s("shape", "shapes", "Líneas y formas"),
+          s("text", "text", "Cuadro de texto"),
+        ];
+      r &&
+        o.push(
+          A("span", { class: "sep" }),
+          A(
+            "button",
+            {
+              class: "mini-style" + (this.miniPop.classList.contains("hidden") ? "" : " on"),
+              title: r.colors ? "Color y tamaño" : "Tamaño",
+              "aria-label": r.colors ? "Color y tamaño" : "Tamaño",
+              onclick: (l) => {
+                (l.stopPropagation(), this.toggleMiniPop());
+              },
+            },
+            r.colors ? A("span", { class: "col", style: { background: r.o.color } }) : null,
+            A("span", { class: "sz" }, this.sizeMark(e, r.o[r.k], r)),
+            A("span", { class: "dn", html: It("chevd", 14) }),
+          ),
+        );
+      o.push(
+        A("span", { class: "sep" }),
+        A("span", { class: "mg" }, this.undoB2, this.redoB2, n("camera", "Añadir foto", () => this.addPhoto())),
+        A("button", { class: "pageind", onclick: () => this.goToPrompt() }, this.pageInd.textContent),
+      );
+      t.replaceChildren(...o);
     }
     closeMiniPop() {
       this.miniPop &&
         !this.miniPop.classList.contains("hidden") &&
         (this.miniPop.classList.add("hidden"),
         this.miniPop.replaceChildren(),
-        this.mini.querySelector(".mini-size")?.classList.remove("on"));
+        this.mini.querySelector(".mini-style")?.classList.remove("on"));
     }
     toggleMiniPop() {
-      if (!this.miniPop.classList.contains("hidden"))
-        return this.closeMiniPop();
+      this.miniPop.classList.contains("hidden") ? (this.miniPop.classList.remove("hidden"), this.fillMiniPop()) : this.closeMiniPop();
+    }
+    fillMiniPop() {
       let t = this.input.tool,
-        e = this.miniPop;
-      e.replaceChildren();
-      let r = (o) => {
-        (cr(), this.renderOpts(), this.renderMini(), this.showMini(!0), this.updatePreview());
-        let a = this.mini.querySelector(".mini-size");
-        a && a.classList.add("on");
-      };
-      if (t === "pen" || t === "hl") {
-        let o = nt.tools[t],
-          a = t === "hl" ? [6, 9, 14, 20] : [0.8, 1.4, 2.2, 3.5],
-          l = t === "hl" ? [4, 24, 1] : [0.5, 6, 0.1],
-          c = A(
-            "div",
-            { class: "mini-presets" },
-            a.map((d) =>
-              A(
-                "button",
-                {
-                  class: "preset" + (Math.abs(o.w - d) < 0.05 ? " on" : ""),
-                  "aria-label": "Grosor " + d,
-                  onclick: () => {
-                    ((o.w = d), r(), this.closeMiniPop());
-                  },
-                },
-                A("i", {
-                  style: {
-                    width: Math.max(3, Math.min(22, d * (t === "hl" ? 1 : 2.6))) + "px",
-                    height: Math.max(3, Math.min(22, d * (t === "hl" ? 1 : 2.6))) + "px",
-                    background: o.color,
-                    opacity: t === "hl" ? 0.55 : 1,
-                  },
-                }),
-              ),
-            ),
-          ),
-          h = A("div", { class: "mini-slider" }, ...this.slider("Grosor", l[0], l[1], l[2], o.w, (d) => {
-            ((o.w = d), cr(), this.renderOpts(), this.updatePreview());
-            for (let f of c.children) f.classList.remove("on");
-            this.showMini(!0);
-          }));
-        e.append(c, h);
-      } else if (t === "eraser") {
-        let o = nt.tools.eraser;
-        e.append(
-          A("div", { class: "mini-slider" }, ...this.slider("Goma", 6, 40, 1, o.r, (a) => {
-            ((o.r = a), cr(), this.renderOpts(), this.showMini(!0));
-          })),
-        );
-      } else return;
-      (e.classList.remove("hidden"),
-        this.mini.querySelector(".mini-size")?.classList.add("on"),
-        this.showMini(!0));
+        e = this.toolCfg(t),
+        r = this.miniPop;
+      if (!e) return this.closeMiniPop();
+      let n = () => {
+          (cr(), this.renderOpts(), this.renderMini(), this.fillMiniPop());
+        },
+        s = A("div", { class: "row1" }, ...this.presets(t, n));
+      r.replaceChildren(
+        ...(t === "shape" ? [A("div", { class: "row1" }, ...this.shapeKinds(n))] : []),
+        ...(e.colors ? [A("div", { class: "row1 cols" }, ...this.swatches(e.colors, e.o.color, (o) => ((e.o.color = o), n())))] : []),
+        s,
+        A(
+          "div",
+          { class: "mini-slider" },
+          ...this.slider(e.name, ...e.range, e.o[e.k], (o) => {
+            ((e.o[e.k] = o), cr(), this.renderOpts(), this.renderMini(), s.replaceChildren(...this.presets(t, n)), this.showMini(!0));
+          }),
+        ),
+      );
+      r.style.top = this.mini.offsetTop + this.mini.offsetHeight + 8 + "px";
+      this.showMini(!0);
     }
     async addPhoto() {
       if (!this.doc) return;
@@ -56172,8 +56070,7 @@ var z0 = class {
       }
     }
     selectToolMini(t) {
-      (this.input.setTool(t),
-        ["text", "shape", "crop"].includes(t) && this.setFocus(!1));
+      this.input.setTool(t);
     }
     showMini(t) {
       (this.mini.classList.toggle("hidden", !t),
@@ -56316,6 +56213,7 @@ var z0 = class {
                 },
               ]
             : []),
+          { label: nt.pdfDark ? "Ver el PDF en claro" : "Ver el PDF en oscuro", icon: "moon", run: () => this.toggleDark() },
           { label: "Ajustes", icon: "settings", run: () => IA() },
           {
             label: "Exportar PDF anotado",
