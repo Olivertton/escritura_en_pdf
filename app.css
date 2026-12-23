@@ -909,3 +909,16 @@ input[type='range'] { accent-color: var(--accent); }
 }
 .mg { display: inline-flex; gap: 3px; }
 @media (max-width: 640px) { .mini { row-gap: 6px; } }
+
+/* italiano: verde de los carteles de la autostrada */
+.pr[data-lang='it'] { --sign: #00784a; --sign-ink: #ffffff; }
+.pr[data-lang='it'] .cu-rule li b { background: linear-gradient(transparent 55%, color-mix(in srgb, var(--sign) 26%, transparent) 55%, color-mix(in srgb, var(--sign) 26%, transparent) 92%, transparent 92%); }
+.pr[data-lang='it'] .cu-bub.r { background: color-mix(in srgb, var(--sign) 15%, var(--panel)); }
+.pr[data-lang='it'] .cu-sign.exit .now { background-color: #ffffff; color: #1b1d21; }
+.pr[data-lang='it'] .pr-prog i, .pr[data-lang='it'] .pbar i { box-shadow: none; }
+:root[data-theme='dark'] .pr[data-lang='it'] { --accent: #62d3a0; --accent-ink: #10231b; }
+:root[data-theme='dark'] .pr[data-lang='it'] .cu-rule li b { background: none; color: #62d3a0; }
+:root[data-theme='dark'] .pr[data-lang='it'] .cu-bub.r { background: color-mix(in srgb, var(--sign) 38%, var(--panel)); }
+.pr[data-lang='it'] .cu-keys { gap: 6px; }
+.pr[data-lang='it'] .cu-keys button { width: 44px; }
+.cu-les .lv { font-style: normal; font-weight: 700; margin-right: 8px; color: var(--ink); }

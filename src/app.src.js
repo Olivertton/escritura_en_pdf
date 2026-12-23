@@ -51882,7 +51882,8 @@ function Qy(i) {
       let r = ((Z.my ||= {})[t] ||= []);
       for (let n of e) r.some((s) => s[0] === n[0]) || r.push(n);
     }
-    i.c && cuMerge(i.c);
+    i.c && cuMerge(i.c, "de");
+    for (let [t, e] of Object.entries(i.cs || {})) cuMerge(e, t);
     if (i.g) {
       let t = gState();
       for (let [e, r] of Object.entries(i.g.best || {})) t.best[e] = Math.max(t.best[e] || 0, r);
@@ -52009,13 +52010,23 @@ var ng = (i) =>
       short: "IT",
       speech: "it-IT",
       index: "banco-it-indice.json",
+      curso: "curso-it.json",
       defaultSel: ["it-a1-1", "it-a1-2"],
       artRe: /^(il |lo |la |l')/,
       artOf: (i, t) => {
         let e = i.startsWith("l'") ? "l'" : i.split(" ")[0],
           r = e === "la" ? "die" : "der";
         return (
-          e === "l'" && (r = /\b(le)\b/.test(t || "") ? "die" : "der"),
+          e === "l'" &&
+            (r = /^l'uovo\b/.test(i)
+              ? "der"
+              : t
+                ? /^le /.test(t)
+                  ? "die"
+                  : "der"
+                : /(a|zione|sione|t\xE0|t\xF9)$/.test(i.split(" ")[0])
+                  ? "die"
+                  : "der"),
           { art: e, cls: r, sep: e === "l'" ? "" : " " }
         );
       },
@@ -52465,12 +52476,13 @@ function Qa() {
         ),
       ),
     );
+  il && (il.dataset.lang = Z.lang);
   er.append(
     A("div", { class: "sect" }, "Idioma"),
     f,
     ...cuHome(u),
     gGoalBox(),
-    A("details", { class: "cu-more", open: Z.lang !== "de" || !cuLes().length || !!Z.more, ontoggle: (p) => { ((Z.more = p.currentTarget.open), Sr()); } },
+    A("details", { class: "cu-more", open: !cuLes().length || !!Z.more, ontoggle: (p) => { ((Z.more = p.currentTarget.open), Sr()); } },
     A("summary", null, "Pr\xE1ctica suelta y juegos"),
     A("div", { class: "sect" }, "Unidades"),
     o,
@@ -53286,10 +53298,20 @@ async function gToPractice(i) {
 }
 
 // ===== Curso: clase guiada, lecciones, conversaciones y errores =====
-function cuS() {
-  let c = (Z.c ||= {});
+// El progreso del alemán vive en Z.c y el de los demás idiomas en Z.cs[idioma]
+function cuS(i = Z.lang) {
+  let c = i === "de" ? (Z.c ||= {}) : ((Z.cs ||= {})[i] ||= {});
   return ((c.l ||= {}), (c.x ||= {}), (c.e ||= []), (c.m ||= {}), (c.txt ||= []), c);
 }
+var cuLN = () => tu[Z.lang].name.toLowerCase(),
+  // Teclados del móvil: apóstrofo curvo, "e'" por "è", espacio tras la elisión
+  cuPre = (t) =>
+    Z.lang === "it"
+      ? t
+          .replace(/[\u2019\u2018\u0060\u00B4]/g, "'")
+          .replace(/(^|\s)([eE])'(?=\s|$)/g, (m, a, b) => a + (b === "e" ? "\xE8" : "\xC8"))
+          .replace(/([bcdfghlmnrstvzBCDFGHLMNRSTVZ]|un|Un)'\s+/g, "$1'")
+      : t;
 var cuLes = () => Ve?.curso?.lessons || [],
   cuMis = () => Ve?.curso?.missions || [],
   cuEx = (l) => [...l.ex, ...l.rev],
@@ -53315,25 +53337,32 @@ function cuDiff(a, b) {
 }
 // Compara lo escrito con las respuestas válidas y dice qué tipo de fallo es
 function cuCheck(txt, answers, um) {
+  txt = cuPre(txt);
   let u = gN1(txt),
     best = null;
   for (let a of answers) {
     let g = gN1(a);
     if (u === g) return { v: "ok", ans: a };
-    if (u.toLowerCase() === g.toLowerCase()) return { v: "ok", ans: a, note: "Solo una cosa: revisa las mayúsculas. Los sustantivos la llevan siempre." };
+    if (u.toLowerCase() === g.toLowerCase()) return { v: "ok", ans: a, note: Z.lang === "de" ? "Solo una cosa: revisa las mayúsculas. Los sustantivos la llevan siempre." : void 0 };
     if (u.toLowerCase() === cuAE(g.toLowerCase())) return { v: "ok", ans: a };
     let d = cuDiff(cuTok(txt), cuTok(a));
     (!best || d.same / Math.max(d.a.length, d.b.length) > best.r) && (best = { a, d, r: d.same / Math.max(d.a.length, d.b.length) });
   }
   let { a, d } = best,
     g = gN1(a);
+  if (Yr(u) === Yr(g) && Z.lang === "it") {
+    let x = cuTok(txt).findIndex((w, i) => w.toLowerCase() !== cuTok(a)[i].toLowerCase() && /^(e|si|la|li|da|ne|se|di)$/.test(Yr(w)));
+    return x >= 0
+      ? { v: "bad", ans: a, d, tag: "Acento", tip: `«${cuTok(txt)[x]}» y «${cuTok(a)[x]}» son palabras distintas: aquí el acento cambia el significado.` }
+      : { v: "ok", ans: a, note: "Bien. Fíjate en el acento: así se escribe del todo correcto." };
+  }
   if (Yr(u) === Yr(g)) {
     if (um) return { v: "bad", ans: a, d, tag: "Puntitos", tip: "Las letras son las correctas, pero aquí los puntitos cambian el significado." };
     return { v: "ok", ans: a, note: "Bien. Fíjate en los puntitos o en la ß: así se escribe del todo correcto." };
   }
   let wa = cuTok(txt).map((x) => x.toLowerCase()),
     wb = cuTok(a).map((x) => x.toLowerCase());
-  if (wa.slice().sort().join(" ") === wb.slice().sort().join(" ")) return { v: "bad", ans: a, d, tag: "Orden", tip: "Tienes todas las palabras. Lo que falla es el orden: mira dónde cae el verbo." };
+  if (wa.slice().sort().join(" ") === wb.slice().sort().join(" ")) return { v: "bad", ans: a, d, tag: "Orden", tip: "Tienes todas las palabras. Lo que falla es el orden" + (Z.lang === "de" ? ": mira dónde cae el verbo." : ".") };
   let xa = d.a.filter((x) => !x[1]).map((x) => x[0]),
     xb = d.b.filter((x) => !x[1]).map((x) => x[0]),
     stem = (p, q) => {
@@ -53360,7 +53389,7 @@ function cuKeys(inp) {
   return A(
     "div",
     { class: "cu-keys" },
-    ...["ä", "ö", "ü", "ß"].map((k) =>
+    ...(Z.lang === "it" ? ["à", "è", "é", "ì", "ò", "ù", "'"] : ["ä", "ö", "ü", "ß"]).map((k) =>
       A(
         "button",
         {
@@ -53513,7 +53542,7 @@ function cuItem(e, l, host, done) {
       };
     (draw(), act.append(btn), (body = [A("div", { class: "cu-ask" }, "Construye la frase"), A("div", { class: "cu-es" }, e.es), line, bank]));
   } else {
-    let inp = gInput("Escribe en alemán"),
+    let inp = gInput("Escribe en " + cuLN()),
       hint = 0,
       hb = A("div", { class: "pr-note c" }),
       chk = () => {
@@ -53522,7 +53551,7 @@ function cuItem(e, l, host, done) {
         let g = cuCheck(inp.value, [...e.a, ...(Z.alts[e.id] || [])], l?.um);
         end(g.v === "ok", inp.value.trim(), g);
       };
-    ((body = [A("div", { class: "cu-ask" }, "Dilo en alemán"), A("div", { class: "cu-es" }, e.es), A("form", { onsubmit: (v) => (v.preventDefault(), chk()) }, inp), cuKeys(inp), hb]),
+    ((body = [A("div", { class: "cu-ask" }, "Dilo en " + cuLN()), A("div", { class: "cu-es" }, e.es), A("form", { onsubmit: (v) => (v.preventDefault(), chk()) }, inp), cuKeys(inp), hb]),
       act.append(
         A(
           "button",
@@ -53618,7 +53647,7 @@ function cuTable(l) {
       let m = /^(.*?)(-[a-zäöü]{1,3})$/.exec(x);
       return A(
         i && j ? "td" : "th",
-        { class: /^(der|die|das)( |$)/.test(x) && (!i || !j) ? "art " + x.slice(0, 3) : null },
+        { class: /^(der|die|das)( |$)/.test(x) && (!i || !j) ? "art " + x.slice(0, 3) : !i && /^(masc|fem)\./.test(x) ? "art " + (x[0] === "m" ? "der" : "die") : null },
         i && j && m ? [m[1], A("span", { class: "end" + (m[2] === "-en" ? "" : " hot") }, m[2])] : x,
       );
     })))),
@@ -53683,7 +53712,7 @@ function cuLesson(l, host = er, done = null) {
       ),
     s5 = (r) => {
       let [p, ck, model] = l.task,
-        ta = A("textarea", { class: "cu-ta", rows: 5, lang: "de", spellcheck: "false", autocapitalize: "sentences", placeholder: "Escribe aquí, aunque salga imperfecto" }),
+        ta = A("textarea", { class: "cu-ta", rows: 5, lang: Z.lang, spellcheck: "false", autocapitalize: "sentences", placeholder: "Escribe aquí, aunque salga imperfecto" }),
         out = A("div"),
         fin = () => {
           let c = cuS();
@@ -53696,7 +53725,7 @@ function cuLesson(l, host = er, done = null) {
               A("p", { class: "cu-p" }, "Repasa tu texto con esta lista. Corrígelo arriba si ves algo:"),
               ...ck.map((x) => A("label", { class: "cu-ck" }, A("input", { type: "checkbox" }), A("span", null, x))),
               A("details", { class: "cu-det" }, A("summary", null, "Ver un ejemplo para comparar"), A("p", { class: "cu-model" }, model), cuSpk(model)),
-              A("div", { class: "pr-act" }, A("button", { class: "btn", onclick: () => cuCopy(ta.value, p) }, "Copiar para que lo corrija Claude"), A("button", { class: "btn primary", onclick: fin }, "Terminar lección")),
+              A("div", { class: "pr-act" }, A("button", { class: "btn", onclick: () => cuCopy(ta.value, p, l.lv) }, "Copiar para que lo corrija Claude"), A("button", { class: "btn primary", onclick: fin }, "Terminar lección")),
             ));
         },
         b1 = A("div", { class: "pr-act" }, A("button", { class: "btn", onclick: () => ((ta.value = ""), fin()) }, "Hoy no"), A("button", { class: "btn primary", onclick: chk }, "Revisar"));
@@ -53704,9 +53733,9 @@ function cuLesson(l, host = er, done = null) {
     };
   s1();
 }
-async function cuCopy(t, p) {
+async function cuCopy(t, p, v = "A2") {
   try {
-    (await navigator.clipboard.writeText(`Estudio alemán A2 y soy hispanohablante. Consigna: ${p}\n\nMi texto:\n${t.trim()}\n\nCorrígelo así: 1) mi texto corregido con los cambios marcados, 2) por qué cada cambio, en español y corto, 3) mi error más repetido y 3 frases para practicarlo. No subas el nivel de A2.`),
+    (await navigator.clipboard.writeText(`Estudio ${cuLN()} ${v} y soy hispanohablante. Consigna: ${p}\n\nMi texto:\n${t.trim()}\n\nCorrígelo así: 1) mi texto corregido con los cambios marcados, 2) por qué cada cambio, en español y corto, 3) mi error más repetido y 3 frases para practicarlo. No subas el nivel de ${v}.`),
       yt("Copiado. Pégalo en un chat con Claude", 3e3));
   } catch {
     yt("No se pudo copiar");
@@ -53759,7 +53788,7 @@ function cuCourse() {
     c = cuS();
   er.replaceChildren(
     A("p", { class: "cu-p" }, "Cada lección dura unos 10 minutos. Si ya te sabes un tema, demuéstralo con la prueba y te la salto."),
-    A("div", { class: "pr-act st" }, A("button", { class: "btn", onclick: () => fo("Diagnóstico", cuDiag) }, c.diag ? "Repetir diagnóstico" : "Diagnóstico: 12 frases")),
+    A("div", { class: "pr-act st" }, A("button", { class: "btn", onclick: () => fo("Diagnóstico", cuDiag) }, c.diag ? "Repetir diagnóstico" : `Diagnóstico: ${cuLes().length} frases`)),
     A("div", { class: "cu-map" }, ...cuLes().map((l, i) => {
       let st = cuStat(l),
         here = cuNext() === l,
@@ -53767,7 +53796,7 @@ function cuCourse() {
       return A(
         "details",
         { class: "cu-les stop " + st + (here ? " here" : "") },
-        A("summary", null, A("span", { class: "n " + st }, st === "master" ? "✓" : i + 1), A("span", { class: "tx" }, A("b", null, l.name), A("small", null, l.goal)), A("span", { class: "s " + st }, here ? "Siguiente" : nm[st])),
+        A("summary", null, A("span", { class: "n " + st }, st === "master" ? "✓" : i + 1), A("span", { class: "tx" }, A("b", null, l.name), A("small", null, l.lv ? A("i", { class: "lv" }, l.lv) : null, l.goal)), A("span", { class: "s " + st }, here ? "Siguiente" : nm[st])),
         A("div", { class: "pr-act st" }, A("button", { class: "btn", onclick: () => cuTest(l) }, "Ya me lo sé"), A("button", { class: "btn primary", onclick: () => cuLesson(l) }, again ? "Repetir lección" : "Empezar")),
         again ? cuRule(l) : null,
       );
@@ -53784,7 +53813,7 @@ function cuMission(m, host = er, done = null) {
     full = 0,
     log = A("div", { class: "cu-dlg" }),
     box = A("div"),
-    who = m.id === "quedar" ? "Lena" : m.id === "finde" ? "Anna" : m.id === "ropa" ? "Dependiente" : m.id === "medico" ? "Médica" : m.id === "piso" ? "Casero" : "Compañera",
+    who = m.who || (m.id === "quedar" ? "Lena" : m.id === "finde" ? "Anna" : m.id === "ropa" ? "Dependiente" : m.id === "medico" ? "Médica" : m.id === "piso" ? "Casero" : "Compañera"),
     bub = (w, d, r, s) => {
       let t = s ? A("small", { class: "hidden" }, s) : null;
       return A("div", { class: "cu-bub" + (r ? " r" : ""), onclick: () => (t?.classList.toggle("hidden"), rl() && el(d)) }, A("em", null, w), A("div", null, d), t);
@@ -53803,7 +53832,7 @@ function cuMission(m, host = er, done = null) {
       }
       let t = m.turns[i],
         tries = 0,
-        inp = A("textarea", { class: "cu-ta", rows: 2, lang: "de", spellcheck: "false", autocapitalize: "sentences", placeholder: "Tu respuesta en alemán" }),
+        inp = A("textarea", { class: "cu-ta", rows: 2, lang: Z.lang, spellcheck: "false", autocapitalize: "sentences", placeholder: "Tu respuesta en " + cuLN() }),
         out = A("div", { "aria-live": "polite" }),
         act = A("div", { class: "pr-act" }),
         ok = (x) => {
@@ -53942,11 +53971,11 @@ function cuWords(n, host, done, unit) {
           if (fin) return;
           if (!inp.value.trim()) return inp.focus();
           ((fin = !0), (inp.disabled = !0));
-          let v = gCmp(inp.value, w.de.split(/\s+\/\s+|;\s*/).filter(Boolean)),
+          let v = gCmp(cuPre(inp.value), w.de.split(/\s+\/\s+|;\s*/).filter(Boolean)),
             y = v !== "bad",
             nt1 = "";
           if (!y && w.art) {
-            let b = Yr(gN1(w.de.slice(w.art.length + 1))),
+            let b = Yr(gN1(w.de.slice(w.art.length + (w.sep ?? " ").length))),
               t = Yr(gN1(inp.value)).split(" ");
             t.at(-1) === b && (nt1 = t.length > 1 ? `La palabra es esa; el artículo es «${w.art}».` : `Falta el artículo: «${w.art}».`);
           }
@@ -54037,7 +54066,7 @@ function cuExit() {
   return A("div", { class: "cu-sign exit", role: "img", "aria-label": "Clase de hoy terminada. Siguiente: mañana" }, A("div", { class: "nx" }, "Mañana"), A("div", { class: "now" }, "Clase de hoy"));
 }
 function cuHome(u) {
-  if (Z.lang !== "de" || !cuLes().length) return [];
+  if (!cuLes().length) return [];
   let c = cuS(),
     t = cuToday(),
     fin = t.i >= t.p.length,
@@ -54052,7 +54081,7 @@ function cuHome(u) {
           { class: "cu-sign" },
           A("h2", null, first ? "Vamos a ver qué sabes" : t.i ? "Clase a medias" : "Clase de hoy"),
           first
-            ? A("p", null, "Escribe 12 frases, una por tema. Con eso decido por dónde empezar.")
+            ? A("p", null, `Escribe ${cuLes().length} frases, una por tema. Con eso decido por dónde empezar.`)
             : A("div", { class: "cu-route" }, ...t.p.map((p, i) => A("div", { class: i < t.i ? "done" : i === t.i ? "on" : "" }, cuPart(p)[0]))),
           A(
             "div",
@@ -54061,13 +54090,13 @@ function cuHome(u) {
             first ? A("button", { class: "btn", onclick: () => fo("Clase de hoy", cuClass) }, "Saltar a la clase") : null,
           ),
         ),
-    u("list", "Curso de gramática", "12 lecciones que explican antes de preguntar", () => fo("Curso", cuCourse), `${done} de ${cuLes().length}`),
+    u("list", "Curso de gramática", `${cuLes().length} lecciones que explican antes de preguntar`, () => fo("Curso", cuCourse), `${done} de ${cuLes().length}`),
     u("talk", "Conversaciones", "Contesta con tus palabras en situaciones reales", () => fo("Conversaciones", cuMissions)),
     u("flag", "Mis errores", "Las frases que fallaste y por qué", () => fo("Mis errores", cuErrors), nE ? String(nE) : null),
   ];
 }
-function cuMerge(i) {
-  let c = cuS();
+function cuMerge(i, t) {
+  let c = cuS(t);
   for (let k of ["l", "x", "m"]) for (let [a, b] of Object.entries(i[k] || {})) (!c[k][a] || (b.t || 0) > (c[k][a].t || 0)) && (c[k][a] = b);
   ((c.e = AC([...c.e, ...(i.e || [])]).filter((k) => !(c.x[k]?.s > 0))), (c.diag ||= i.diag));
   for (let t of i.txt || []) c.txt.some((x) => x.t === t.t) || c.txt.push(t);

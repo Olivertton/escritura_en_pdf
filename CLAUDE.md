@@ -13,9 +13,10 @@ Lector y anotador de PDFs sin conexión (PWA), con sección Practicar (alemán e
 | Código de la app | `src/app.src.js` |
 | Estilos | `app.css` |
 | Lecciones y conversaciones de alemán | `src/curso-de.mjs` (genera `curso-de.json`) |
+| Lecciones y conversaciones de italiano | `src/curso-it.mjs` (genera `curso-it.json`) |
 | Bancos de ejercicios | `banco-*.json` |
 
 ## Al cambiar código
 - Tras editar `src/app.src.js`: `npx esbuild src/app.src.js --minify --format=esm --target=es2022 --outfile=app.js`
-- Tras editar el curso: `node src/curso-de.mjs` (valida y genera).
+- Tras editar el curso: `node src/curso-de.mjs` o `node src/curso-it.mjs` (validan y generan).
 - Para publicar, sube `VERSION` en `sw.js` y `version.txt`. Los archivos nuevos van en `CORE` de `sw.js`.
